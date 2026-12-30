@@ -5,6 +5,7 @@ const Facets = preload("facets.gd")
 const SPAWN := Vector2(0, 15)
 var rng := RandomNumberGenerator.new()
 var sun := DirectionalLight3D.new()
+var waves := ShaderMaterial.new()
 var flowers := MeshInstance3D.new()
 var detail := MeshInstance3D.new()
 var solids := StaticBody3D.new()
@@ -28,14 +29,14 @@ func _ready() -> void:
 	_ocean()
 
 
-func _ocean(extent := 900.0, lab_water := false) -> void:
+func _ocean(extent := 900.0, lab_water := false, horizon := 370.) -> void:
 	var ocean := PlaneMesh.new()
 	ocean.size = Vector2(extent, extent)
 	ocean.subdivide_width = 224
 	ocean.subdivide_depth = 224
-	var waves := ShaderMaterial.new()
 	waves.shader = preload("sea.gdshader")
 	waves.set_shader_parameter("lab_water",lab_water)
+	waves.set_shader_parameter("horizon",horizon)
 	ocean.material = waves
 	_show_mesh(ocean).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

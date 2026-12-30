@@ -2,6 +2,8 @@ extends Node
 
 const Walker = preload("walker.gd")
 const Coast = preload("../coast/coast.gd")
+const ArtStyles = preload("../art/styles.gd")
+const STYLE_KEY := "Island style"
 const CONFIG := "user://settings.cfg"
 const SCALES := [0.5, 0.67, 0.8, 1.0]
 @onready var walker: Walker = $Walker
@@ -15,13 +17,15 @@ var options := ConfigFile.new()
 var next_update := 0
 var automated := false
 var developer: Node
+var pending_style := -1
+var browser: Control
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	walker.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var args := OS.get_cmdline_user_args()
-	automated = "--production" in args or "--verify" in args or "--lab-test" in args or "--lab" in args or "--benchmark" in args or "--smoke" in args
+	automated = "--island" in args or "--production" in args or "--verify" in args or "--lab-test" in args or "--lab" in args or "--benchmark" in args or "--smoke" in args
 	walker.spawn = Vector3(coast.SPAWN.x, coast.height(coast.SPAWN.x,coast.SPAWN.y)+0.08, coast.SPAWN.y)
 	walker.reset()
 	_build_ui()
@@ -30,6 +34,15 @@ func _ready() -> void:
 		options.load(CONFIG)
 	apply()
 	menu()
+	if "--island" in args:
+		if "art" in args and args[2]=="legacy":
+			_start_tool("res://tests/art_legacy.gd")
+		elif "art" in args and args[2] in ["ground_write","ground_read"]:
+			_start_tool("res://tests/ground_test.gd")
+		elif "art" in args:
+			_start_tool("res://tests/art_route.gd" if args[2].is_valid_int() or args[2]=="sample" else "res://tests/art_study.gd")
+		else:
+			_start_tool("res://tests/island_route.gd")
 	if "--production" in args:
 		_start_tool("res://tests/production_route.gd")
 	if "--verify" in args:
@@ -57,6 +70,9 @@ func apply() -> void:
 	get_viewport().scaling_3d_scale = SCALES[options.get_value("game","Render scale",3)]
 	if lab:
 		lab.quality(options.get_value("game","Quality",1))
+	if developer and developer.presentation:
+		developer.presentation.graphics_quality = options.get_value("game","Quality",1)
+		developer.presentation.apply()
 	coast.quality(options.get_value("game","Quality",1))
 	if automated:
 		return
@@ -81,7 +97,7 @@ func _build_ui() -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.add_theme_stylebox_override("panel",_box(Color("102f32ed"),32))
 	pages.custom_minimum_size.x = 352
-	pages.add_theme_constant_override("separation",14)
+	pages.add_theme_constant_override("separation",10)
 	panel.add_child(pages)
 	$UI.add_child(stats)
 	stats.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -129,17 +145,75 @@ func menu() -> void:
 	_clear()
 	_label("S A L I S H    S E A      /      01",16,Color("f9c580"))
 	_label("Paused" if playing else "Island",68)
-	_label(STYLES[lab.mode] if lab else "Cedar Cove     •     San Juan Islands",18,Color("bddbd0"))
+	var island: bool = developer!=null and lab.config.plan!=null
+	var subtitle: String = lab.config.title if island else (STYLES[lab.mode] if lab else "Cedar Cove     •     San Juan Islands")
+	if not playing and "--art-lab" in OS.get_cmdline_user_args():
+		subtitle = "Art Style Lab    ·    Generate or load an island"
+	_label(subtitle,18,Color("bddbd0"))
 	_button("Resume" if playing else "Explore",play,true)
-	_button("Terrain Lab",controls.menu)
-	if ClassDB.class_exists("VoxelLodTerrain"):
-		_button("Production Terrain Test",production_menu)
+	if not island:
+		if not playing and ClassDB.class_exists("VoxelLodTerrain"):
+			_button("Generate New Island",browse.bind(false))
+			_button("Saved Islands",browse.bind(true))
+		_button("Terrain Lab",controls.menu)
+		if ClassDB.class_exists("VoxelLodTerrain"):
+			_button("Production Terrain Test",production_menu)
 	_button("Settings",settings)
 	if playing:
-		_button("Main menu",home)
+		_button("Main menu",confirm_exit if island else home)
 	else:
 		_button("Quit",get_tree().quit)
 	_label("WASD   Walk      Shift   Sprint      Space   Jump",15,Color("bddbd0"))
+
+
+func browse(saved: bool) -> void:
+	browser = preload("islands.gd").new()
+	browser.open(self,saved)
+
+
+func offer_shore() -> void:
+	menu()
+	_clear()
+	_label("Choose another landing",26)
+	_label(lab.message,16)
+	_button("Retry nearby",_retry_shore.bind(-1),true)
+	var shore_count: int = lab.config.plan.sites.size()
+	var next_site := shore_count # Summit if there is no other landing.
+	var nearest := INF
+	for i in shore_count:
+		var distance: float = lab.locations[i].distance_to(lab.target)
+		if distance>24. and distance<nearest:
+			next_site = i
+			nearest = distance
+	var site: Vector3 = lab.locations[next_site]
+	var alternative := "the summit" if next_site==shore_count else "shore %d"%(next_site+1)
+	_button("Try %s  ·  %.0f m away"%[alternative,site.distance_to(lab.target)],_retry_shore.bind(next_site))
+	_button("Discard session and leave",home)
+
+
+func _retry_shore(site: int) -> void:
+	if site>=0:
+		lab.location = site
+	lab.relocate(lab.target if site<0 else lab.locations[site])
+	play()
+
+
+func confirm_exit(reload_save := false) -> void:
+	menu()
+	_clear()
+	_label("Leave this island?",28)
+	_label("Unsaved progress will be lost.
+Resume and press F5 to save.",17)
+	_button("Resume",play,true)
+	if reload_save:
+		_button("Discard and reload",_reload)
+	else:
+		_button("Discard and leave",home)
+
+
+func _reload() -> void:
+	play()
+	production(lab.config,true)
 
 
 func home() -> void:
@@ -155,7 +229,7 @@ func play() -> void:
 	controls.refresh()
 	playing = true
 	get_tree().paused = false
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and "--island" not in OS.get_cmdline_user_args():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -165,6 +239,8 @@ func settings() -> void:
 	_label("Settings",36)
 	_slider("Sensitivity",0.02,0.4,0.01,0.12)
 	_slider("Field of view",55,100,1,72)
+	pending_style = -1
+	_choice(STYLE_KEY,ArtStyles.NAMES,ArtStyles.SALISH)
 	_choice("Quality",["Low","Medium","High"],1)
 	_choice("Render scale",["50%","67%","80%","100%"],3)
 	for key: String in ["Fullscreen","VSync"]:
@@ -179,6 +255,12 @@ func settings() -> void:
 
 func save_settings() -> void:
 	apply()
+	if pending_style>=0 and developer and developer.presentation:
+		if developer.art_lab:
+			developer.art_lab.choose(pending_style)
+		else:
+			developer.presentation.select(pending_style)
+	pending_style = -1
 	if not automated and options.save(CONFIG) != OK:
 		push_warning("Could not write settings")
 	menu()
@@ -202,15 +284,24 @@ func _choice(key: String, items: Array, initial: int) -> void:
 	for item: String in items:
 		choice.add_item(key+"     "+item)
 	choice.selected = options.get_value("game",key,initial)
+	if key==STYLE_KEY:
+		choice.item_selected.connect(func(index: int) -> void: pending_style = index)
 	choice.add_theme_font_size_override("font_size",20)
 	choice.item_selected.connect(func(value: int) -> void: options.set_value("game",key,value))
 	pages.add_child(choice)
 
 
 func _input(event: InputEvent) -> void:
-	if developer and lab.saving:
+	if is_instance_valid(browser):
+		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+			browser.close()
+			get_viewport().set_input_as_handled()
+		return
+	if developer and (lab.saving or lab.recovery_needed):
 		return
 	if developer:
+		if developer.art_input(event):
+			return
 		developer.handle(event)
 	else:
 		controls.handle(event)
@@ -333,11 +424,14 @@ func production(world: RefCounted, restore := false) -> bool:
 	var checkpoint: RefCounted = load("res://production/checkpoint.gd").new()
 	if not checkpoint.open(world,world.identifier(),restore):
 		var reason: String = checkpoint.error
-		if developer and not panel.visible:
+		if is_instance_valid(browser):
+			browser.status.text = reason
+		elif developer and not panel.visible:
 			lab.message = reason
 		else:
 			_label(reason,15)
 		return false
+	var previous: int = developer.presentation.style if restore and developer and developer.art_lab else -1
 	var next: Node = load("res://production/test.tscn").instantiate()
 	next.initialize(world,walker,checkpoint)
 	_leave_production()
@@ -352,6 +446,11 @@ func production(world: RefCounted, restore := false) -> bool:
 	developer = load("res://game/production_controls.gd").new()
 	developer.terrain = lab
 	add_child(developer)
+	if world.plan:
+		var index: int = options.get_value("game",STYLE_KEY,ArtStyles.SALISH)
+		developer.present(index if index>=0 and index<ArtStyles.NAMES.size() else ArtStyles.SALISH)
+		if previous>=0 or "--art-lab" in OS.get_cmdline_user_args():
+			developer.open_art(previous)
 	walker.terrain = lab
 	walker.eyes.far = maxf(700,world.distance*1.5)
 	walker.floor_max_angle = deg_to_rad(49)

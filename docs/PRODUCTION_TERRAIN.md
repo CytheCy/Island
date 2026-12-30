@@ -20,3 +20,23 @@ Stage 2B uses [the pinned Linux extension](VOXEL_DEPENDENCIES.md) on Godot 4.8 s
 | tests/production_test.gd and production_route.gd | Two-process integration and visible benchmarks. See [results](STAGE_02B_BENCHMARKS.md) and [memory](TERRAIN_MEMORY.md) |
 
 Future geography can replace the field after incrementing its generator version. Keep the regional mask and its 4.5–5.5 km² land check outside the resident volume. Vegetation and rock placement can derive candidates by region and validate against current support. Roads and farms can sample elevation, normals, hardness and drainage inputs along a footprint. Buildings and harbors need additional clearance, slope and water-depth rules. Invalidate affected placements through the editor signal. None of those generators or gameplay systems is part of this scene.
+
+## Stage 3A integration
+
+[Generated geography](ISLAND_GENERATION.md) uses a separate graph when World.plan is present. The production test remains synthetic v2. Shared terrain setup selects the island's landing list, 1024 m request, distance shading, sea haze and checkpoint metadata. Clipboxes, SDF, editing, SQLite and player movement follow the same path. See [controls](ISLAND_PREVIEW.md) and [validation](ISLAND_VALIDATION.md). During island play, leave through the pause menu to switch scenes. Saving is explicit.
+
+## Stage 3B
+
+New generated islands use [Salish v2](GEOLOGICAL_GENERATION.md). See [query units and sampling](GEOLOGICAL_QUERIES.md) and [measured costs](STAGE_03B_BENCHMARKS.md). Stage 3A data and acceptance remain available through the version 1 path.
+
+## Stage 3C
+
+Stage 3C introduced [Salish v3 hydrology](HYDROLOGY.md). See [environmental queries](HYDROLOGICAL_QUERIES.md), [local water behavior](FRESHWATER.md) and [validation](STAGE_03C_REPORT.md). Earlier saved islands keep their stored generator.
+
+## Stage 3D
+
+The synthetic test and Lab are unchanged. New procedural visits use [Salish v4](ISLAND_CHARACTER.md). The lower-level terrain, checkpoint and water interfaces continue to serve the catalog's previous versions.
+
+## Stage 4A.1
+
+For procedural plans only, the production controls own one [presentation](SALISH_VISUAL_STYLE.md) and an [inland cut check](DISTANT_MAINLAND.md). No additional voxel viewer, collision layer or generator version is involved. The [synthetic test](STAGE_02B_REPORT.md) keeps its original atmosphere and plane.

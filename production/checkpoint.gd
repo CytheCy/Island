@@ -7,6 +7,7 @@ var directory: String
 var id: String
 var configuration: Array
 var working: String
+var water_bits := PackedByteArray()
 var pose: Array = []
 var error := ""
 
@@ -34,26 +35,32 @@ func open(world: World, identifier: String, restore: bool) -> bool:
 			error = "Could not restore terrain"
 			return false
 		pose = data[5]
+		if data.size()==7:
+			water_bits = data[6]
 	return true
 
 
-func read_manifest() -> Array:
+func read_manifest(catalog := false) -> Array:
 	error = "Damaged checkpoint"
 	var file := FileAccess.open(directory+"manifest",FileAccess.READ)
-	if not file or file.get_length()>4096 or file.get_length()<=64:
+	if not file or file.get_length()>65536 or file.get_length()<=64:
 		return []
 	var digest := file.get_buffer(64).get_string_from_ascii()
 	var bytes := file.get_buffer(file.get_length()-64)
 	if bytes.hex_encode().sha256_text()!=digest:
 		return []
 	var record: Variant = bytes_to_var(bytes)
-	if not record is Array or record.size()!=6:
+	if not record is Array or record.size() not in [6,7]:
 		return []
-	if record[0]!=FORMAT or record[1]!=id or record[2]!=configuration:
+	if record.size()==7 and (not record[6] is PackedByteArray or not record[2] is Array or record[2].size()<3 or record[2][1]!="salish" or record[2][2] not in [3,4]):
+		return []
+	if record[0]!=FORMAT or record[1]!=id or not record[2] is Array or (not catalog and record[2]!=configuration):
 		error = "Incompatible world, generator or format"
 		return []
 	if record[3] not in ["a.sqlite","b.sqlite"] or not record[4] is String or record[4].length()!=64:
 		return []
+	if catalog:
+		return record
 	if FileAccess.get_sha256(directory+record[3])!=record[4]:
 		return []
 	var player: Variant = record[5]
@@ -79,7 +86,12 @@ func commit(player: Array) -> bool:
 		return false
 	if FileAccess.get_sha256(directory+slot)!=hash_value:
 		return false
-	var bytes := var_to_bytes([FORMAT,id,configuration,slot,hash_value,player])
+	var record := [FORMAT,id,configuration,slot,hash_value,player]
+	if configuration[1]=="salish" and configuration[2] in [3,4]:
+		record.append(water_bits)
+	var bytes := var_to_bytes(record)
+	if bytes.size()>65536-64:
+		return false
 	var file := FileAccess.open(directory+"pending",FileAccess.WRITE)
 	if not file or not file.store_buffer(bytes.hex_encode().sha256_text().to_ascii_buffer()) or not file.store_buffer(bytes):
 		return false

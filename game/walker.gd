@@ -38,6 +38,14 @@ func look(offset: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	var axes := Input.get_vector("west", "east", "north", "south")
 	var speed := 7.0 if Input.is_action_pressed("sprint") else 4.0
+	if terrain and terrain.freshwater:
+		var water: Dictionary = terrain.freshwater.immersion(position,eyes.global_position)
+		if water.camera or (water.body and water.water_surface-position.y>1.32):
+			terrain.message = "Deep freshwater · Returning to shore"
+			terrain.relocate(terrain.locations[0])
+			return
+		if water.feet:
+			speed *= .48 if water.body else .76
 	var wish := basis * Vector3(axes.x, 0, axes.y) * speed
 	var step := (26.0 if is_on_floor() else 8.0) * delta
 	velocity.x = move_toward(velocity.x, wish.x, step)
@@ -51,7 +59,7 @@ func _physics_process(delta: float) -> void:
 		if not terrain.can_move(next):
 			velocity = Vector3.ZERO
 			if not terrain.config.bounds.grow(-.5).has_point(next):
-				terrain.relocate(terrain.LOCATIONS[0])
+				terrain.relocate(terrain.locations[0])
 			return
 		eyes.position.y = move_toward(eyes.position.y,1.65,delta*2)
 		if is_on_floor() and velocity.y<=0:

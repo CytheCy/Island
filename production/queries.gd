@@ -101,3 +101,14 @@ func surface(p: Vector2, original := false) -> Dictionary:
 	sample.vegetation = sample.placeable and Materials.properties(sample.material).vegetation
 	sample.modified = sample.modified or (not original and h!=elevation(p,true))
 	return sample
+
+
+# Sparse LOD0 probes. Keep the plan and the edited surface explicitly separate.
+func geology(p: Vector2, plan: RefCounted) -> Dictionary:
+	var current := surface(p)
+	if current.is_empty():
+		return {}
+	current.original_elevation = elevation(p,true)
+	current.planning = plan.query(p)
+	current.drainage = Vector2(current.normal.x,current.normal.z).normalized()
+	return current

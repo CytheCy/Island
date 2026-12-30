@@ -73,3 +73,19 @@ The [current development checkpoint](TERRAIN_SAVE_FORMAT.md) uses compressed nat
 * Store changed chunks only, keyed by signed integer XYZ at the finest level. Record encoding version, revision, payload size and checksum. Use compressed full replacement samples for dense edits and sorted local sample overrides for sparse edits. Rebuild coarse LOD, collision and vegetation caches. Page the region index on demand. At three bytes per sample, 1,000 fully replaced logical 32³ chunks cost 93.75 MiB raw and 10,000 cost 937.5 MiB. Actual disk use depends on edit density, compression, metadata and retained revisions.
 * A binary little-endian player record holds three float64 world coordinates in meters, body yaw and local camera pitch and roll in radians, plus the rotation order and a record version. Preserve the controller values without decimal rounding. Store future free camera orientation as quaternion XYZW in a new version. Restore after nearby collision is ready, before accepting input. Use a recovery spawn only if the saved pose is invalid and flag it to the player.
 * Write immutable revision files, flush and validate them, then atomically replace the manifest on the same filesystem. Retain the previous valid revision until recovery checks pass. Test interrupted writes, corrupt chunks, old formats, duplicate names, negative coordinates and exact pose round trips.
+
+## Stage 3A update
+
+The current implementation and its limits are described in [island generation](ISLAND_GENERATION.md), [planning maps](GEOGRAPHICAL_MAPS.md), [validation](ISLAND_VALIDATION.md), [diversity](ISLAND_DIVERSITY.md) and the [report](STAGE_03A_REPORT.md). Earlier sizing estimates above remain planning references.
+
+## Stage 3B
+
+New generated islands use [Salish v2](GEOLOGICAL_GENERATION.md). See [query units and sampling](GEOLOGICAL_QUERIES.md) and [measured costs](STAGE_03B_BENCHMARKS.md). Stage 3A data and acceptance remain available through the version 1 path.
+
+## Stage 3C
+
+Stage 3C introduced [Salish v3 hydrology](HYDROLOGY.md). See [environmental queries](HYDROLOGICAL_QUERIES.md), [local water behavior](FRESHWATER.md) and [validation](STAGE_03C_REPORT.md). Earlier saved islands keep their stored generator.
+
+## Stage 3D
+
+The current [geographical survey](ISLAND_DIVERSITY_SURVEY.md) uses 504 v4 plans. The [report](STAGE_03D_REPORT.md) and [measurements](STAGE_03D_BENCHMARKS.md) cover full-scale streamed exploration. The planning surface and bounded caches remain independent of explored area.
