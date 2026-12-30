@@ -25,3 +25,7 @@ Scroll down past Quality to tune the [palette](SALISH_PALETTE.md) and [eastern s
 ## Stage 4B
 
 **Ground Materials** in F8 displays adjacent samples on a flat area, incline and vertical cut. With the panel closed, use **1–4** for a closer look, **I** to reframe, **[ ]** to change sets and **R** to walk. During a walk **I** reports the nearest solid under the center ray. **B** switches only the Salish ground. See [inspection and data sources](GROUND_MATERIALS.md).
+
+## Stage 4B.1
+
+[Ground Details](DECORATION_QUALITY.md) occupies the top of the scrolling controls. G toggles physical details after closing F8. B continues to compare ground shaders. Choose a family in the object gallery to compare three enlarged forms, then use the bracket keys to browse or R to return. Selecting a Ground Materials set instead shows grouped objects at their nominal sizes. These temporary controls stay separate from named style presets.

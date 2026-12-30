@@ -9,3 +9,5 @@ addons/zylann.voxel/
 *.import
 
 *.log
+
+__pycache__/

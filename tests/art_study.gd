@@ -13,6 +13,7 @@ const SERIES := {
 	845530:["Harbor","Beach"],845643:["Summit","Close"]
 }
 var views: Views
+var details := false
 var graphics := DisplayServer.get_name()!="headless"
 
 
@@ -20,7 +21,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var args := OS.get_cmdline_user_args()
 	var mode := args[2]
-	if mode not in ["native","ground_native"] and DisplayServer.get_name()=="X11":
+	details = mode.begins_with("detail")
+	game.options.set_value("game","Ground details",details or mode=="cycles")
+	if mode not in ["native","ground_native","detail_native"] and DisplayServer.get_name()=="X11":
 		get_window().unresizable = true
 		assert(game.resolution()==Vector2i(1600,900))
 	var selection := int(args[3])
@@ -39,7 +42,7 @@ func _ready() -> void:
 		seeds = range(155,175)
 	if mode=="relocation":
 		seeds = [158,158,158,158]
-	if mode=="ground":
+	if mode in ["ground","details"]:
 		seeds = [selection] if selection else SERIES.keys()+[157,160]
 	if mode=="ground_native":
 		seeds = [158,845530]
@@ -95,10 +98,12 @@ func _ready() -> void:
 			cam.top_level = true
 			views = Views.new(terrain)
 			match mode:
-				"ground","ground_native":
+				"ground","ground_native","details":
 					await _ground_plate(key,mode=="ground_native")
-				"ground_cost","ground_motion","ground_features":
+				"ground_cost","ground_motion","ground_features","detail_cost","detail_motion","detail_native","detail_stress":
 					await _matched(mode)
+					if mode=="detail_stress":
+						await _capacity()
 				"ground_switch":
 					await _switches()
 				"horizon":
@@ -203,9 +208,9 @@ func _switches() -> void:
 
 
 func _matched(mode: String) -> void:
-	var compare := mode.begins_with("ground_")
-	var film := mode in ["motion","ground_motion"]
-	var labels := ["Close","Shore","Creek","Summit","Cliff"] if mode in ["pacing","ground_cost"] else ["Close"]
+	var compare := mode.begins_with("ground_") or details
+	var film := mode in ["motion","ground_motion","detail_motion"]
+	var labels := ["Close","Shore","Creek","Summit","Cliff"] if mode in ["pacing","ground_cost","detail_cost","detail_native"] else ["Close"]
 	if mode=="stalls":
 		labels = ["Close","Shore","Shore","Close","Shore"]
 	var samples := [[],[],[],[],[],[]]
@@ -219,13 +224,31 @@ func _matched(mode: String) -> void:
 		samples = [[],[]]
 	if mode=="ground_features":
 		samples = [[],[],[],[],[],[],[],[],[],[],[],[],[]]
-	var count := 144 if mode=="ground_motion" else (72 if film else 240)
+	if details:
+		art.select(5)
+		if film or mode=="detail_stress":
+			var eye := views._eye(terrain,_shore_point(false))
+			views.sites["Sand"] = [eye,eye+Vector3(.1,-.62,-1),eye]
+			labels = ["Sand","Close"] if film else ["Sand"]
+		if not film:
+			samples = [[],[],[],[]] if mode!="detail_stress" else [[],[],[],[],[],[],[]]
+	var count := 144 if film and compare else (72 if film else 240)
 	for label: String in labels:
 		await _at(label)
 		var base := cam.global_transform
 		for i in samples.size():
 			cam.global_transform = base
-			if compare:
+			if details:
+				if film:
+					await _at(label)
+				var q := 1 if film or i==0 or mode=="detail_stress" else i-1
+				var settings := {}
+				if mode=="detail_stress" and i>0:
+					settings = {"Density":[0.,1.,2.,4.,10.,.67,.67][i],"Budget":[0,2500,5000,10000,20000,5000,5000][i],"Distance":24 if i==4 else 16,"Shadows":1 if i==5 else 0}
+				terrain.details.configure(q,i>0,settings)
+				await _wait_details()
+				print("PROFILE ",label," ",i,terrain.details.metrics()," ",memory())
+			elif compare:
 				art.previous_ground = i==0
 				art.graphics_quality = 1
 				if mode=="ground_features":
@@ -266,15 +289,26 @@ func _matched(mode: String) -> void:
 				var angle := TAU*j/count
 				cam.global_transform = base.translated_local(Vector3(.57*sin(angle),.035*sin(4.*angle),.4*cos(angle)))
 				cam.rotate_y(.39*sin(angle))
-				if mode=="ground_motion":
+				if mode in ["ground_motion","detail_motion"]:
 					# Identical poses without camera collision feedback or animation drift.
 					var t := j/24.
 					cam.global_transform = base
 					cam.global_position += Vector3(.47*t,.035*sin(t*11.),-1.6*t)
 					cam.rotate_y(.23*sin(t*1.6)+.65*smoothstep(4.,4.35,t))
 					cam.rotate_object_local(Vector3.RIGHT,-.47*sin(.54*t))
+					if details:
+						var walk := Vector3(.63,0,-2.75)
+						if label=="Sand":
+							walk = Vector3(-1.35,0,-2.48)
+							cam.rotate_y(.56)
+						var eye := base.origin+walk*t
+						var hit: Dictionary = terrain.details.support._hit(eye)
+						assert(hit)
+						eye.y = hit.position.y+1.65+.035*sin(t*11.)
+						cam.global_position = eye
+						terrain.viewer.position = eye
 				await get_tree().process_frame
-				assert(game.resolution()==Vector2i(1600,900))
+				assert(mode=="detail_native" or game.resolution()==Vector2i(1600,900))
 				var now := Time.get_ticks_usec()
 				if mode=="stalls" and now-last>20000:
 					print("SPIKE ",label," ",i," frame ",j," ms ",(now-last)*.001,
@@ -287,11 +321,13 @@ func _matched(mode: String) -> void:
 				triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 				if film:
 					await RenderingServer.frame_post_draw
-					assert(get_viewport().get_texture().get_image().save_jpg(ROOT+("../ground/" if compare else "")+"motion-%d-%03d.jpg"%[i,j],.95)==OK)
+					assert(get_viewport().get_texture().get_image().save_jpg(ROOT+("../details/"+label+"-" if details else ("../ground/" if compare else ""))+"motion-%d-%03d.jpg"%[i,j],.95)==OK)
 			print("COUNTERS ",label," ",i," ",draws/count," ",triangles/count," ",Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)," ",memory())
 			if not film:
 				report_phase(label+str(i),times,last-start)
 				samples[i].append_array(times)
+	if film:
+		return
 	for i in samples.size():
 		var times: Array[float] = []
 		times.assign(samples[i])
@@ -620,7 +656,7 @@ func _ground_plate(key: int, native: bool) -> void:
 		labels.append("Excavation")
 	if native:
 		labels = ["Turf","Excavation"] if key==158 else ["Sand","Gravel"]
-	var prefix := "../ground/"+("native" if native else "full")+"-"+str(key)+"-"
+	var prefix := ("../details/" if details else "../ground/")+("native" if native else "full")+"-"+str(key)+"-"
 	for label: String in labels:
 		var restrict := OS.get_environment("ART_VIEWS")
 		if restrict and not label in restrict.split(","):
@@ -630,7 +666,18 @@ func _ground_plate(key: int, native: bool) -> void:
 			terrain.add_child(bench)
 			for i in range(1,7):
 				bench.build(i,cam,art)
+				if details:
+					bench.populate(1)
+					cam.position = bench.position+Vector3(0,1.72,2.38)
+					cam.look_at(bench.position+Vector3(0,0,.95))
 				await _pair(prefix+bench.Surfaces.MODES[i],bench)
+			if details:
+				for family in bench.Catalog.NAMES.size():
+					bench.build(3 if family<=11 else 6,cam,art)
+					bench.populate(1,family)
+					cam.position = bench.position+Vector3(0,.52,1.47)
+					cam.look_at(bench.position+Vector3(0,.04,.83))
+					await snap("../details/object-%02d"%family)
 			bench.free()
 			continue
 		var source: String = {"Turf":"Meadow","Near":"Meadow","DryFoot":"Dry","RockEdge":"Rock",
@@ -659,22 +706,59 @@ func _ground_plate(key: int, native: bool) -> void:
 			await settle()
 			await _at(label)
 		await _pair(prefix+label)
+		if details and label in ["Sand","Gravel","Bank","RockEdge","Wet","PondEdge","Turf","DryFoot","Summit"]:
+			await _close(prefix,label)
+
+
+func _close(prefix: String, label: String) -> void:
+	var choices: Array = [8,11] if label=="Sand" else [1,2,4,12,17,5]
+	for kind: int in choices:
+		var best := INF
+		var pos := Vector3.ZERO
+		for items: Array in terrain.details.cells.values():
+			for item: Dictionary in items:
+				if item.id.y==kind:
+					var p: Vector3 = item.transform.origin
+					var score := p.distance_to(terrain.viewer.position)-p.distance_to(p+item.transform.basis.x)*8.
+					if score<best:
+						pos = p
+						best = score
+		if best==INF:
+			continue
+		var eye := pos+Vector3(.11,.19,.46)
+		var floor_hit: Dictionary = terrain.details.support._hit(eye)
+		if floor_hit:
+			eye.y = floor_hit.position.y+.18
+		cam.position = eye
+		cam.look_at(pos)
+		await _pair(prefix+label+str(kind))
+		if label!="Sand":
+			break
 
 
 func _pair(path: String, bench: MeshInstance3D = null) -> void:
+	if details:
+		art.previous_ground = false
+		art.select(5)
+		await _wait_details()
+		print("DETAIL ",path,terrain.details.metrics())
 	var transform := cam.global_transform
 	var count: int = terrain.counts()[0]
 	# Hold built-in shader TIME across the material swap, including ripples.
 	var speed := Engine.time_scale
 	Engine.time_scale = 0.
 	for i in 2:
-		art.previous_ground = i==0
+		art.previous_ground = i==0 and not details
+		if details:
+			terrain.details.visible = i==1
 		art.select(5)
 		if path.ends_with("Overview"):
 			art.env.fog_density = .00005
 		if bench:
 			bench.update_material(art)
-		assert(art.detailed()==(i==1))
+			if details:
+				bench.objects.visible = i==1
+		assert(art.detailed()==(details or i==1))
 		await snap(path+"-"+str(i))
 		assert(cam.global_transform==transform and terrain.counts()[0]==count)
 	Engine.time_scale = speed
@@ -708,3 +792,48 @@ func _water_edge(site: Vector3) -> Vector3:
 			best = point.distance_squared_to(center)
 			result = Vector3(point.x,0,point.y)
 	return result
+
+func _wait_details() -> void:
+	for i in 2400:
+		await get_tree().process_frame
+		if not terrain.details.enabled or (terrain.details.center!=Vector2i.MAX and terrain.details.todo.is_empty() and terrain.details.pending.is_empty()):
+			return
+	assert(false,"Decoration queues failed to drain")
+
+
+# Keep the extreme all-in-frustum cost probe separate from field density.
+func _capacity() -> void:
+	terrain.details.configure(1,false)
+	var bench := preload("../art/ground/bench.gd").new()
+	terrain.add_child(bench)
+	bench.build(4,cam,art)
+	var pool := preload("../art/details/batches.gd").new()
+	bench.add_child(pool)
+	cam.position = bench.position+Vector3(0,2.9,1.5)
+	cam.rotation = Vector3(-PI*.5,0.,0.)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 155
+	for count: int in [0,2500,5000,10000,20000]:
+		var prep := Time.get_ticks_usec()
+		for i in range(pool.active,count):
+			var slot := (i*7919)%20000
+			var p := Vector3((slot%200-99.5)*.028,0.,.25+floorf(slot/200.)*.025)
+			assert(cam.is_position_in_frustum(p+bench.position))
+			var basis := Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*.03)
+			pool.insert({"key":i%3,"transform":Transform3D(basis,p),"color":Color("898178"),"reach":12.})
+		var cost := Time.get_ticks_usec()-prep
+		for i in 50:
+			await get_tree().process_frame
+		var times: Array[float] = []
+		var start := Time.get_ticks_usec()
+		var last := start
+		for frame_index in 240:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			times.append((now-last)*.001)
+			last = now
+		print("CAPACITY ",pool.active," slots ",pool.capacity," prep_us ",cost," draws ",
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," primitives ",
+			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," RSS/HWM ",memory())
+		report_phase("FIXTURE "+str(count),times,last-start)
+	bench.free()

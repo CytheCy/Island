@@ -24,6 +24,7 @@ func _ready() -> void:
 			and not game.coast.sun.shadow_enabled and game.get_viewport().scaling_3d_scale == 0.5
 			and game.options.get_value("game","Fullscreen",false)
 			and game.options.get_value("game",game.STYLE_KEY,-1)==0
+			and not game.options.get_value("game","Ground details",true)
 			and not game.options.get_value("game","VSync",true)):
 			push_error("Settings did not survive restart")
 			get_tree().quit(1)

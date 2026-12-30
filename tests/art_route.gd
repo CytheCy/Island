@@ -19,6 +19,9 @@ func _ready() -> void:
 	var world := World.new()
 	world.use_plan(plan,"Art",plan.access.primary)
 	game.options.set_value("game",game.STYLE_KEY,style)
+	# Earlier art and material routes retain their original workload.
+	if OS.get_environment("DETAIL_ROUTE")!="1":
+		game.options.set_value("game","Ground details",false)
 	var start := Time.get_ticks_usec()
 	assert(game.production(world))
 	terrain = game.lab
@@ -50,7 +53,10 @@ func _ready() -> void:
 			assert(art.detailed() and art.quality()==1)
 			var sites := preload("../art/views.gd").new(terrain)
 			ground_stops = {"DrySlope":sites.sites.Dry[2],"Sand":Vector3(584,2.6,-432)}
-			print("GROUND 4B Medium ",ground_stops)
+			if OS.get_environment("DETAIL_ROUTE")=="1":
+				ground_stops.Gravel = Vector3(96,2.6,1640)
+				assert(terrain.details.enabled and terrain.details.quality==1)
+			print("GROUND Medium ",ground_stops)
 		await traverse(float(mode),plan)
 	art = null
 	game.home()

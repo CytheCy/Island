@@ -73,6 +73,9 @@ func apply() -> void:
 	if developer and developer.presentation:
 		developer.presentation.graphics_quality = options.get_value("game","Quality",1)
 		developer.presentation.apply()
+		lab.details.configure(developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
+		if developer.art_lab:
+			developer.art_lab.refresh_details()
 	coast.quality(options.get_value("game","Quality",1))
 	if automated:
 		return
@@ -243,11 +246,11 @@ func settings() -> void:
 	_choice(STYLE_KEY,ArtStyles.NAMES,ArtStyles.SALISH)
 	_choice("Quality",["Low","Medium","High"],1)
 	_choice("Render scale",["50%","67%","80%","100%"],3)
-	for key: String in ["Fullscreen","VSync"]:
+	for key: String in ["Fullscreen","VSync","Ground details"]:
 		var toggle := CheckButton.new()
 		toggle.text = key
 		toggle.add_theme_font_size_override("font_size",20)
-		toggle.button_pressed = options.get_value("game",key,key=="VSync")
+		toggle.button_pressed = options.get_value("game",key,key!="Fullscreen")
 		toggle.toggled.connect(func(value: bool) -> void: options.set_value("game",key,value))
 		pages.add_child(toggle)
 	_button("Apply and return",save_settings,true)
@@ -449,6 +452,9 @@ func production(world: RefCounted, restore := false) -> bool:
 	if world.plan:
 		var index: int = options.get_value("game",STYLE_KEY,ArtStyles.SALISH)
 		developer.present(index if index>=0 and index<ArtStyles.NAMES.size() else ArtStyles.SALISH)
+		lab.details = load("res://art/details/stream.gd").new()
+		lab.add_child(lab.details)
+		lab.details.setup(lab,developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
 		if previous>=0 or "--art-lab" in OS.get_cmdline_user_args():
 			developer.open_art(previous)
 	walker.terrain = lab

@@ -40,3 +40,7 @@ The synthetic test and Lab are unchanged. New procedural visits use [Salish v4](
 ## Stage 4A.1
 
 For procedural plans only, the production controls own one [presentation](SALISH_VISUAL_STYLE.md) and an [inland cut check](DISTANT_MAINLAND.md). No additional voxel viewer, collision layer or generator version is involved. The [synthetic test](STAGE_02B_REPORT.md) keeps its original atmosphere and plane.
+
+## Stage 4B.1
+
+[Physical ground decoration](GROUND_DECORATION.md) attaches only to procedural visits. Its short-range cells follow the existing viewer. The [support checks](DECORATION_EDITING.md) consume LOD0 collision and native samples and listen to the same changed signal as freshwater. No checkpoint, recipe, collision or voxel schema changes.

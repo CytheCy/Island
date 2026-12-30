@@ -94,6 +94,7 @@ func _build() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	_details(list)
 	var schema := Styles.limits(Styles.SALISH)
 	for key: String in schema:
 		var row := _row(list)
@@ -312,6 +313,8 @@ func handle(event: InputEvent) -> bool:
 		return true
 	elif event.ctrl_pressed and event.keycode>=KEY_0 and event.keycode<=KEY_5:
 		choose(event.keycode-KEY_0)
+	elif event.keycode==KEY_G:
+		_toggle_details(not terrain.details.enabled)
 	elif event.keycode==KEY_B and art.style==5:
 		_baseline(not art.previous_ground)
 	elif bench and event.keycode>=KEY_1 and event.keycode<=KEY_4:
@@ -346,6 +349,9 @@ func _ensure_camera() -> void:
 
 
 func navigate(step: int) -> void:
+	if bench and gallery.selected>0:
+		_gallery(1+posmod(gallery.selected-1+step,Catalog.NAMES.size()))
+		return
 	if bench:
 		inspect_samples(1+posmod(bench.mode-1+step,6))
 		return
@@ -361,6 +367,7 @@ func navigate(step: int) -> void:
 
 func walk() -> void:
 	if bench:
+		gallery.select(0)
 		bench.free()
 		bench = null
 		samples.select(0)
@@ -401,7 +408,10 @@ func inspect_samples(index: int) -> void:
 	focus = -1
 	samples.select(index)
 	location = Surfaces.MODES[index]
+	gallery.select(0)
 	bench.build(index,camera,art)
+	bench.populate(int(terrain.details.settings.Geometry))
+	bench.objects.visible = terrain.details.enabled
 	_apply()
 
 
@@ -461,3 +471,81 @@ func identify() -> void:
 	probe.text = "%d  %s   /   %s%s\nMoisture %.2f   ·   %s   ·   grade %.2f   ·   hardness %.2f\nLOD 0 collision   ·   %s    /    I   Clear"%[
 		sample.material,terrain.Materials.NAMES[sample.material],label,"  ·  freshwater" if fresh else "",
 		env.r,data.get("geology","Coast"),data.cliff,env.b,quality]
+
+
+const Catalog = preload("../art/details/catalog.gd")
+var detail_toggle := CheckButton.new()
+var gallery := OptionButton.new()
+var overrides := {}
+var detail_fields := {}
+
+
+func _details(list: Control) -> void:
+	var row := _row(list)
+	detail_toggle.text = "Ground Details   G"
+	detail_toggle.button_pressed = terrain.details.enabled
+	detail_toggle.toggled.connect(_toggle_details)
+	row.add_child(detail_toggle)
+	var grid := CheckBox.new()
+	grid.text = "Cells"
+	grid.toggled.connect(_tune.bind("Cells"))
+	detail_fields.Cells = grid
+	row.add_child(grid)
+	gallery.add_item("Object gallery")
+	for family: String in Catalog.NAMES:
+		gallery.add_item(family)
+	gallery.item_selected.connect(_gallery)
+	list.add_child(gallery)
+	for key: String in ["Density","Stone","Gravel","Shell","Organic","Moss","Distance","Geometry","Shadows","Seed"]:
+		var line := _row(list)
+		_label(line,key,14).custom_minimum_size.x = 155
+		var control := SpinBox.new()
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		control.step = 1. if key in ["Distance","Seed","Geometry","Shadows"] else .01
+		control.max_value = {"Distance":24,"Seed":2147483647,"Geometry":2,"Shadows":2}.get(key,4.)
+		control.min_value = 4 if key=="Distance" else 0
+		control.value = terrain.details.settings[key]
+		detail_fields[key] = control
+		control.value_changed.connect(_tune.bind(key))
+		line.add_child(control)
+	_label(list,"Ground Materials",16)
+
+
+func refresh_details() -> void:
+	overrides.clear()
+	detail_toggle.set_pressed_no_signal(terrain.details.enabled)
+	for key: String in detail_fields:
+		if key=="Cells":
+			detail_fields[key].set_pressed_no_signal(false)
+		else:
+			detail_fields[key].set_value_no_signal(terrain.details.settings[key])
+
+
+func _tune(value: Variant, key: String) -> void:
+	overrides[key] = value
+	_toggle_details(detail_toggle.button_pressed)
+
+
+func _toggle_details(on: bool) -> void:
+	detail_toggle.set_pressed_no_signal(on)
+	terrain.details.configure(art.graphics_quality,on,overrides)
+	if bench:
+		bench.populate(int(terrain.details.settings.Geometry),gallery.selected-1)
+		bench.objects.visible = on
+
+
+func _gallery(index: int) -> void:
+	if not index:
+		inspect_samples(0)
+		return
+	var family := index-1
+	inspect_samples(3 if family<=Catalog.DRIFT else 6)
+	if not bench:
+		return
+	gallery.select(index)
+	bench.populate(int(terrain.details.settings.Geometry),family)
+	bench.objects.visible = terrain.details.enabled
+	location = Catalog.NAMES[family]
+	camera.position = bench.position+Vector3(0,.52,1.47)
+	camera.look_at(bench.position+Vector3(0,.04,.83))
+	probe.text = location+"    /    3 enlarged variations     [ ]   Next family     G   Compare     R   Walk"

@@ -2,6 +2,7 @@ extends "../coast/coast.gd"
 
 const World = preload("world.gd")
 const Materials = preload("materials.gd")
+var details: Node3D
 var preparation := {}
 var config: World
 var volume := VoxelLodTerrain.new()
@@ -104,7 +105,7 @@ func counts() -> Array:
 
 
 func metrics() -> String:
-	return ("\nBrush %.2f ms    Ray change %d ms" % [editor.cpu_us*.001,collision_ms])+"\n%d mesh blocks   %d data   %d jobs   %.1f MiB pool" % counts()
+	return ("\nBrush %.2f ms    Ray change %d ms" % [editor.cpu_us*.001,collision_ms])+"\n%d mesh blocks   %d data   %d jobs   %.1f MiB pool" % counts() + (details.metrics() if details else "")
 
 
 const Queries = preload("queries.gd")

@@ -61,3 +61,36 @@ func update_material(art: RefCounted) -> void:
 		material_override = display
 	else:
 		material_override = art.ground if art.style else art.baseline
+
+
+const Catalog = preload("../details/catalog.gd")
+const Batches = preload("../details/batches.gd")
+var objects: Batches
+
+
+func populate(quality: int, family := -1) -> void:
+	if objects:
+		objects.free()
+	objects = Batches.new()
+	add_child(objects)
+	objects.geometry = quality
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1482+mode
+	if family>=0:
+		for j in Catalog.VARIANTS:
+			_example(family,j,Vector3((j-1)*.58,0,.83),.46,rng)
+		return
+	var groups: Array = [[],[4,6,12,17],[6,6,3,18],[7,8,9,0,11],[0,1,2,5],[0,1,5,12,6],[17,15,14,13,16,12,18]][mode]
+	for i in 4:
+		for j in (27 if mode==6 else (6 if mode==1 else 16)):
+			var kind: int = groups[i] if j%3 else groups[rng.randi_range(0,groups.size()-1)]
+			var size := rng.randf_range(Catalog.CM[kind][0],Catalog.CM[kind][1])*.01
+			var p := Vector3(-3.+2.*i+rng.randf_range(-.8,.8),0,rng.randf_range(.27,1.68))
+			_example(kind,j%3,p,size,rng)
+
+
+func _example(kind: int, shape: int, p: Vector3, size: float, rng: RandomNumberGenerator) -> void:
+	var frame := Catalog.basis(Vector3.UP,rng.randf_range(-.48,.48),size,rng)
+	p.y -= Catalog.burial(kind,size,.3)
+	objects.insert({"key":kind*Catalog.VARIANTS+shape,"transform":Transform3D(frame,p),
+		"color":Catalog.tint(kind,shape,rng),"reach":16.})

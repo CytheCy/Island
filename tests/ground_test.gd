@@ -12,6 +12,8 @@ var graphics := DisplayServer.get_name()!="headless"
 
 func _ready() -> void:
 	await get_tree().process_frame
+	var detail_test := OS.get_environment("DETAIL_TEST")=="1"
+	game.options.set_value("game","Ground details",detail_test)
 	var read := OS.get_cmdline_user_args()[2]=="ground_read"
 	var plan := Island.new()
 	assert(plan.generate(158))
@@ -23,6 +25,7 @@ func _ready() -> void:
 	var before := [plan.heights.to_byte_array(),plan.grade.to_byte_array(),plan.moisture.duplicate(),var_to_bytes(world.metadata())]
 	assert(game.production(world,read))
 	terrain = game.lab
+	var checks := preload("detail_checks.gd").new(terrain)
 	await settle()
 	game.developer.open_art()
 	art = game.developer.presentation
@@ -31,6 +34,8 @@ func _ready() -> void:
 	_resources(plan)
 	if not read:
 		await _panel()
+		if detail_test:
+			await checks.exercise(game.developer.art_lab)
 		# Center the streamer on the bed without teleporting the walker into
 		# deep water and triggering the shore recovery.
 		walker.set_physics_process(false)
@@ -66,13 +71,21 @@ func _ready() -> void:
 	for pos: Vector3 in [center,paint,mound,center-Vector3.UP*3,center-Vector3.UP*9]:
 		current.append(terrain.queries.point(pos))
 	assert(not current[0].solid and current[1].material==4 and current[4].material>=7)
+	var decorations := {}
+	if detail_test:
+		await checks.drain()
+		decorations = checks.snapshot(center)
+		assert(not decorations.is_empty())
+		print("DETAIL FIXTURE ",decorations.size())
 	if read:
+		if detail_test:
+			assert(decorations==record[3])
 		assert(record[1]==current)
 		assert(record[2]==art.surfaces.support.get_data())
 	else:
 		assert(await terrain.save())
 		var f := FileAccess.open(FIXTURE,FileAccess.WRITE)
-		f.store_var([world.uid,current,art.surfaces.support.get_data()])
+		f.store_var([world.uid,current,art.surfaces.support.get_data(),decorations])
 		f.close()
 	var probe: Dictionary = terrain.queries.point(paint)
 	_lods(center)
@@ -81,12 +94,17 @@ func _ready() -> void:
 	assert(terrain.queries.point(paint)==probe)
 	assert(before==[plan.heights.to_byte_array(),plan.grade.to_byte_array(),plan.moisture.duplicate(),var_to_bytes(world.metadata())])
 	var weak: WeakRef = weakref(art.surfaces.material.get_shader_parameter("marks"))
+	var released: WeakRef
+	if detail_test:
+		released = weakref(terrain.details.batches.buckets.values()[0].mm)
 	art = null
 	game.home()
 	for i in 240:
 		await get_tree().process_frame
 		if i>20 and not VoxelEngine.get_stats().tasks.values().max():
 			break
+	if detail_test:
+		assert(not released.get_ref())
 	assert(not weak.get_ref() and not VoxelEngine.get_stats().memory_pools.voxel_used)
 	assert(not VoxelEngine.get_stats().tasks.values().max())
 	print("END GROUND PASS ",read)

@@ -2,6 +2,12 @@
 
 A cozy first-person exploration and future building game inspired by Washington's San Juan Islands. **Stage 3D** lets you compare, customize and explore independently saved islands. The earlier Cedar Cove walk, editable Terrain Lab and Production Terrain Test remain available as separate benchmarks. Building remains future work.
 
+## Stage 4B.1 · Physical ground details
+
+On a generated island, look down at an upper beach, rocky shoulder or stream margin. **Settings → Ground details** switches physical decoration independently of ground materials. **F8** opens the Art Style Lab. Close the panel and press **G** to compare objects at a fixed pose. The object gallery shows enlarged variations. Use **[ ]** to browse and **R** to walk. Woodland litter remains a lab study.
+
+[Report](docs/STAGE_04B1_REPORT.md) · [Comparison sheets](docs/STAGE_04B1_VISUAL_COMPARISON.md) · [Architecture](docs/GROUND_DECORATION.md) · [Quality](docs/DECORATION_QUALITY.md) · [Benchmarks](docs/STAGE_04B1_BENCHMARKS.md)
+
 ## Stage 4B · Procedural ground
 
 Salish now uses detailed ground by default on procedural islands. Enter seed 158 and walk from the landing to the wet sand. Press **F8** and choose **Ground Materials** for six sample sets. Close the panel and use **1–4** for details, **[ ]** for other sets and **R** to walk. With the lab active, **I** identifies nearby terrain and **B** toggles the 4A.1 ground. Settings → Quality controls the production detail level. There is no additional runtime install.
@@ -57,11 +63,11 @@ Stage 3A tests these requirements on preliminary geography. Cedar Cove, all thre
 In Zed open the Island folder and use its integrated terminal, or use a regular terminal.
 
 ```bash
-cd "/home/cport/Git Games/Island"
+# From the repository root
 ./run.sh
 ```
 
-The laptop has the verified [Godot 4.8 stable standard Linux x86-64 build](https://godotengine.org/download/archive/4.8-stable/) in the ignored directory `.tools/`. On a fresh checkout, extract that release and set `export GODOT="/absolute/path/to/Godot_v4.8-stable_linux.x86_64"` or place the executable at `.tools/godot`. The launcher also searches PATH for godot4 or godot. Use `./run.sh --editor` to open the project. Cedar Cove requires no add-ons, .NET or build step. Scripts use Bash and standard Linux utilities including timeout.
+This project uses the verified [Godot 4.8 stable standard Linux x86-64 build](https://godotengine.org/download/archive/4.8-stable/) in the ignored directory `.tools/`. On a fresh checkout, extract that release and set `export GODOT="/absolute/path/to/Godot_v4.8-stable_linux.x86_64"` or place the executable at `.tools/godot`. The launcher also searches PATH for godot4 or godot. Use `./run.sh --editor` to open the project. Cedar Cove requires no add-ons, .NET or build step. Scripts use Bash and standard Linux utilities including timeout.
 
 Choose **Explore**. Move with WASD, look with the mouse, hold Shift to sprint and press Space to jump. Escape releases the pointer and pauses, then resumes. F3 toggles FPS, frame time, draw calls, primitives, engine static memory when available, renderer and scaled 3D resolution. The overlay reports an estimate from the viewport dimensions and scale. Static memory excludes some allocations and is not GPU memory.
 

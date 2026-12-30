@@ -10,10 +10,18 @@ Stage 1 is a playable coastal benchmark for a cozy San Juan Islands exploration 
 
 ## Development
 
-* Use Godot 4.8 stable standard Linux x86-64 and typed GDScript. Place Godot at `.tools/godot` or set GODOT to its absolute executable path. Quote paths, especially `cd "/home/cport/Git Games/Island"`.
+* Use Godot 4.8 stable standard Linux x86-64 and typed GDScript. Place Godot at `.tools/godot` or set GODOT to its absolute executable path. Locate the checkout on the current machine and quote paths containing spaces.
 * Start with `./run.sh`. WASD and mouse move and look, Shift sprints, Space jumps, Escape pauses or resumes, F3 toggles metrics.
 * Keep scene flow and settings in game/, temporary mesh generation in coast/, automation in tests/. Use meters, Y up, radians internally and explicit seeds. Do not tie future terrain to the test cove's height function.
 * Keep scripts snake_case and tab-indented. Prefer typed parameters, return values and small focused helpers. Keep resource UID sidecars under version control. Exclude engine binaries, generated imports, benchmark logs and local settings.
 * For production terrain changes run `./production.sh test` and `./production.sh graphics`. Keep versioned checkpoints separate from the Lab. See [production architecture](docs/PRODUCTION_TERRAIN.md).
 * Run `./test.sh` and `./test.sh --graphics` after gameplay changes. Inspect captures under benchmarks/. Use `./benchmark.sh` for rendering changes, one visible window at a time. Record hardware, power profile, renderer, resolution, frame percentiles and limitations. Never use headless timing for GPU claims.
 * Preserve user changes. Discuss new runtime dependencies and large architecture changes before adopting them.
+
+## Dedicated development computer
+
+Foreground, fullscreen and windowed testing, automated play and graphical integration, long benchmarks, screenshot and video capture, renderer comparisons, profiling, shader compilation and stress tests are authorized. Use available CPU, GPU and memory as needed. Desktop multitasking imposes no workload restriction. Keep graphical benchmarks sequential for comparable results and use headless execution for suitable correctness checks. Preserve ordinary manual play, portability, Compatibility and the Intel 155U reference target. Identify the actual host, display, driver and power conditions on each machine. Compare software using matched local baselines.
+
+## Physical ground details
+
+Keep [ground objects](docs/GROUND_DECORATION.md) separate from physical material IDs, the saved plan and terrain collision. Use `./tests/details.sh test` for the isolated write/read fixture. Run `./tests/details.sh profile`, `gallery`, `motion` and `traversal` sequentially for rendering changes. The last runs for 30 minutes. Set SIZE for a different native resolution. Keep raw captures and logs in benchmarks/ and selected comparison sheets in docs/details/.

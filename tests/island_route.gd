@@ -394,6 +394,9 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 	var best_distance := INF
 	var edit_time := -5.
 	var edit_ok := false
+	var history_step := 0
+	var detail_route := OS.get_environment("DETAIL_ROUTE")=="1"
+	var reversal := 0
 	var move_time := -5.
 	var detour := 0.
 	var steering := 0.
@@ -438,6 +441,8 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 				if ground_stops and t<duration*.8 and not game.loading:
 					var xz := Vector2(walker.position.x,walker.position.z)
 					print("FIELD ",trace," y ",walker.position.y," moisture ",plan.moisture[Plan.index(xz)]/255.," pitch ",cam.rotation.x)
+				if detail_route:
+					print("DETAIL ",trace,terrain.details.metrics())
 				print("RENDER ",trace," ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 					" ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," ",Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 			print("TRACE ",trace," m ",travel," p ",walker.position," RSS/HWM ",memory(),counts,
@@ -450,7 +455,9 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 				cam.rotation.x = -.21-.62*pow(maxf(0.,sin(t*.18)),6.)
 			if plan.version>=3 and (duration>=900 or art_benchmark):
 				var visit_time := 135.+10.*visit if art_benchmark and duration<900 else 285.+110.*visit
-				if visit>=10 and ground_stops:
+				if detail_route and visit>=10:
+					visit_time = 1330.+(visit-10)*35.
+				elif visit>=10 and ground_stops:
 					visit_time = 1340.+(visit-10)*52.
 				if visit<stops.size() and t>visit_time and not game.loading:
 					var label: String = stops[visit]
@@ -488,6 +495,10 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 					edit_height = cut.y
 				edit_time = t
 				print("EDIT ",t," ",cut," submitted ",edit_ok," cpu ",terrain.editor.cpu_us," water ",terrain.freshwater.rebuild_us)
+			if detail_route and edited and history_step<2 and t-edit_time>.51*(history_step+1):
+				if terrain.editor.history(history_step==1):
+					print("HISTORY ",history_step," at ",t)
+					history_step += 1
 			if edit_ray:
 				var hit := walker.get_world_3d().direct_space_state.intersect_ray(edit_ray)
 				if hit and hit.position.y<edit_height-.6:
@@ -540,6 +551,10 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 					heading = atan2(-delta.x,-delta.z)+(steering if t<detour else 0.)
 				walker.rotation.y = heading
 				continue
+			if detail_route and t>303.+reversal*77.:
+				heading += PI
+				reversal += 1
+				print("REVERSE ",t)
 			var ahead := p+Vector3.FORWARD.rotated(Vector3.UP,heading)*24
 			var i := Plan.index(Vector2(ahead.x,ahead.z))
 			if t-last_turn>.45 and (plan.distance[i]<15 or absf(plan.heights[i]-p.y)>14 or (t>4 and walker.velocity.length()<.1 and walker.is_on_floor())):
