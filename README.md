@@ -2,6 +2,12 @@
 
 A cozy first-person exploration and future building game inspired by Washington's San Juan Islands. **Stage 3D** lets you compare, customize and explore independently saved islands. The earlier Cedar Cove walk, editable Terrain Lab and Production Terrain Test remain available as separate benchmarks. Building remains future work.
 
+## Stage 4C · Rock formations
+
+**Generate New Island** uses Salish v5. Try seed **845305** and open **F8 → Geology** on the island. Choose a rock family, close the panel to inspect it, browse with **[ ]** and press **R** to walk. The cliff faces and outcrops are editable terrain. Larger loose stones have their own collision. Digging away their support removes them until the ground is restored.
+
+[Field report](docs/STAGE_04C_REPORT.md) · [Before and after](docs/STAGE_04C_VISUAL_COMPARISON.md) · [Formation guide](docs/ROCK_FORMATIONS.md) · [Rock library](docs/BOULDER_GENERATION.md) · [Measurements](docs/STAGE_04C_BENCHMARKS.md)
+
 ## Stage 4B.1 · Physical ground details
 
 On a generated island, look down at an upper beach, rocky shoulder or stream margin. **Settings → Ground details** switches physical decoration independently of ground materials. **F8** opens the Art Style Lab. Close the panel and press **G** to compare objects at a fixed pose. The object gallery shows enlarged variations. Use **[ ]** to browse and **R** to walk. Woodland litter remains a lab study.
@@ -28,7 +34,7 @@ See the [lab guide](docs/ART_STYLE_LAB.md), [visual comparisons](docs/VISUAL_COM
 
 ## Stage 3D · Island character
 
-**Generate New Island** now uses Salish v4. Start with a world seed or choose Random island. Open Advanced tendencies to adjust shape, uplands, countryside and water. Check the controls you want to keep and use **Locks → Randomize unlocked**. Compare recent charts, orbit the lightweight 3D relief, or save a recipe before entering. Saved Islands continues to open v1, v2 and v3 with their original generators.
+New islands use the v4 geographical planner with v5 bedrock. Start with a world seed or choose Random island. Open Advanced tendencies to adjust shape, uplands, countryside and water. Check the controls you want to keep and use **Locks → Randomize unlocked**. Compare recent charts, orbit the lightweight 3D relief, or save a recipe before entering. Saved Islands continues to open v1 through v4 with their original generators.
 
 Try 845571 for a large lake, 845530 for sheltered landings or 845310 for dry headlands. See the [report](docs/STAGE_03D_REPORT.md), [controls](docs/GENERATION_CONTROLS.md), [recipe format](docs/GENERATION_RECIPES.md), [50 charts](docs/character/atlas.jpg), [12 rendered islands](docs/character/overviews.jpg), [504-island survey](docs/ISLAND_DIVERSITY_SURVEY.md) and [benchmarks](docs/STAGE_03D_BENCHMARKS.md).
 

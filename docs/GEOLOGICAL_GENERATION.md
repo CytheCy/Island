@@ -30,3 +30,7 @@ Stage 3C introduced [Salish v3 hydrology](HYDROLOGY.md). See [environmental quer
 ## Stage 3D
 
 V4 introduces a variable mountain envelope, regional resistance and lowland benches. See [island character](ISLAND_CHARACTER.md) and [queries](REGIONAL_GEOGRAPHY.md).
+
+## Salish v5
+
+[Stage 4C](STAGE_04C_REPORT.md) leaves the accepted v4 plan intact and replaces its local ledge and incision functions in the native volume. Read the [diagnosis and field design](GEOLOGICAL_CORRECTIONS.md) and [formation guide](ROCK_FORMATIONS.md). Earlier saves retain their original samples.

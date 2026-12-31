@@ -52,7 +52,7 @@ func read_manifest(catalog := false) -> Array:
 	var record: Variant = bytes_to_var(bytes)
 	if not record is Array or record.size() not in [6,7]:
 		return []
-	if record.size()==7 and (not record[6] is PackedByteArray or not record[2] is Array or record[2].size()<3 or record[2][1]!="salish" or record[2][2] not in [3,4]):
+	if record.size()==7 and (not record[6] is PackedByteArray or not record[2] is Array or record[2].size()<3 or record[2][1]!="salish" or record[2][2] not in [3,4,5]):
 		return []
 	if record[0]!=FORMAT or record[1]!=id or not record[2] is Array or (not catalog and record[2]!=configuration):
 		error = "Incompatible world, generator or format"
@@ -87,7 +87,7 @@ func commit(player: Array) -> bool:
 	if FileAccess.get_sha256(directory+slot)!=hash_value:
 		return false
 	var record := [FORMAT,id,configuration,slot,hash_value,player]
-	if configuration[1]=="salish" and configuration[2] in [3,4]:
+	if configuration[1]=="salish" and configuration[2] in [3,4,5]:
 		record.append(water_bits)
 	var bytes := var_to_bytes(record)
 	if bytes.size()>65536-64:

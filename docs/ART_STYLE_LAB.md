@@ -28,4 +28,8 @@ Scroll down past Quality to tune the [palette](SALISH_PALETTE.md) and [eastern s
 
 ## Stage 4B.1
 
-[Ground Details](DECORATION_QUALITY.md) occupies the top of the scrolling controls. G toggles physical details after closing F8. B continues to compare ground shaders. Choose a family in the object gallery to compare three enlarged forms, then use the bracket keys to browse or R to return. Selecting a Ground Materials set instead shows grouped objects at their nominal sizes. These temporary controls stay separate from named style presets.
+[Ground Details](DECORATION_QUALITY.md) follows Geology in the scrolling controls. G toggles physical details after closing F8. B continues to compare ground shaders. Choose a family in the object gallery to compare three enlarged forms, then use the bracket keys to browse or R to return. Selecting a Ground Materials set instead shows grouped objects at their nominal sizes. These temporary controls stay separate from named style presets.
+
+## Stage 4C
+
+[Geology](ROCK_FORMATIONS.md) starts the scrolling controls. Inspect all ten variants of a family or set Variant to 0–9. Use Palette, Geometry, Shadows and the four finish controls to study [stone shading](ROCK_MATERIALS.md). On v5, inspect independent rocks, supports, hulls and detail levels at a fixed view. Density and Distance adjust visibility only. Return Density to 1, Distance to 36 and Independent rocks to on before walking so all obstacles are visible. The older ground switch G remains separate. These controls reset on leaving the visit.

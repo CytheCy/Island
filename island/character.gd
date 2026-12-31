@@ -71,7 +71,7 @@ func generate(seed_value: int, overrides: Array = []) -> bool:
 	shape_controls = [traits[22],traits[23],traits[24],traits[30]]
 	if reuse:
 		for j: int in GROUPS[0]:
-			if reuse.version!=4 or reuse.settings[j]!=traits[j]:
+			if reuse.version<4 or reuse.settings[j]!=traits[j]:
 				reuse = null
 				break
 	if not super.generate(seed_value,traits.slice(0,22)):
@@ -267,7 +267,7 @@ func _spill(low: int) -> Dictionary:
 
 func query(p: Vector2) -> Dictionary:
 	var r := super.query(p)
-	if r and version==4:
+	if r and version>=4:
 		var i := index(p)
 		r.regional_hardness = district[i]/255.
 		r.access = access.reach[i]

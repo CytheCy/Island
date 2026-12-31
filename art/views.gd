@@ -6,7 +6,7 @@ var excavation: Vector3
 
 func _init(terrain: Node) -> void:
 	var plan: RefCounted = terrain.config.plan
-	var index: int = plan.access.primary if plan.version==4 else 0
+	var index: int = plan.access.primary if plan.version>=4 else 0
 	var port: Vector3 = plan.sites[index]
 	var sea: Vector2 = plan.harbors[index].water
 	var bay := Vector3(sea.x,0,sea.y)
@@ -48,7 +48,7 @@ func _init(terrain: Node) -> void:
 	if hillside>=0:
 		_frame(plan,"Dry",_site(plan,hillside),36.)
 	for label: String in ["Valley","Wetland","Pond","Creek","Ridge"]:
-		if views.has(label) and (label!="Wetland" or plan.version!=4 or plan.access.wet):
+		if views.has(label) and (label!="Wetland" or plan.version<4 or plan.access.wet):
 			_frame(plan,label,views[label],{"Valley":170.,"Pond":85.,"Creek":12.}.get(label,76.))
 	sites["Overview"] = [Vector3(0,2990,100),Vector3.ZERO,Vector3.ZERO]
 	sites["Excavation"] = [excavation+Vector3(.4,1.8,2.9),excavation-Vector3.UP*2.,excavation]

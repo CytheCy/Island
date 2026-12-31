@@ -6,7 +6,7 @@ const STEP := 0.5
 const SYSTEMS := ["shape","elevation","geology","coastline","erosion","moisture","temperature",
 	"soil","forest","tree","vegetation","rocks","agriculture","roads","settlements","decoration"]
 var bounds := AABB(Vector3(-2048,-96,-2048),Vector3(4096,320,4096))
-const ISLAND_VERSION := 4
+const ISLAND_VERSION := 5
 var plan: RefCounted
 var title := ""
 var uid := ""
@@ -41,7 +41,7 @@ static func supports_island(data: Array) -> bool:
 		return false
 	if not data[8] is String or not data[9] is Array or not data[10] is Dictionary or not data[11] is int or not data[12] is Array:
 		return false
-	var counts := {1:7,2:16,3:22,ISLAND_VERSION:34}
+	var counts := {1:7,2:16,3:22,4:34,ISLAND_VERSION:34}
 	var version: int = data[2]
 	if counts.get(version,-1)!=data[9].size():
 		return false

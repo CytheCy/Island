@@ -33,7 +33,7 @@ func setup(plan: RefCounted, probes: Queries, saved: PackedByteArray) -> void:
 		var batch := MeshInstance3D.new()
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.material_override = material
-		batch.visibility_range_end = 640 if plan.version==4 else 240
+		batch.visibility_range_end = 640 if plan.version>=4 else 240
 		add_child(batch)
 		batches[tile] = batch
 		_mesh(tile)

@@ -24,6 +24,8 @@ vec4 entry(int i) { return texelFetch(swatches,ivec2(i,0),0); }
 vec3 paint(int i) { return entry(i).rgb; }
 float sat(float v) { return clamp(v,0.,1.); }
 
+#include "res://art/rocks/stone.gdshaderinc"
+
 void vertex() {
 	int bits = floatBitsToInt(CUSTOM0.w);
 	int mask = u_transition_mask & 255;
@@ -132,6 +134,8 @@ void fragment() {
 	vec4 distant = vec4(meadow,0.,(1.-meadow)*(1.-pebbles),(1.-meadow)*pebbles)*(1.-rock);
 	distant.y = rock;
 	vec3 cover = paint(1)*distant.x+paint(7)*rock+paint(5)*distant.z+paint(6)*distant.w;
+	// A covered cut keeps its editable weights even beyond the surface blend.
+	far_view *= surface;
 	vec4 w = mix(groups,distant,far_view);
 	vec3 c = mix(tint,cover,far_view);
 	float grass = (probe==4?w.x:contact(w.x,edge,finish.w))*upward;
@@ -238,6 +242,12 @@ void fragment() {
 			if(probe!=1) NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(bump.x,0.,bump.y)*detail*relief*tune.x*response.w*upward);
 			rough += detail*(.14*mark.g-.17*stones.x*amount);
 		}
+	}
+	vec4 geo = entry(40);
+	if (geo.x>=0. && w.y>.015 && dist<112.) {
+		vec3 stone = stone_finish(c,p,wn,land.b,humid,surface,coast,dist,geo);
+		c = mix(c,stone,w.y*(1.-far_view)*size.y);
+		rough -= .08*w.y*land.b;
 	}
 	c = mix(vec3(dot(c,vec3(.27,.62,.11))),c,style.z);
 	c = clamp(((c-.44)*style.w+.44)*strength.x,vec3(.035),vec3(.99));

@@ -11,7 +11,7 @@ var classic := ShaderMaterial.new()
 var ground := classic
 var previous_ground := false
 var graphics_quality := 1
-var table := Image.create_empty(40,1,false,Image.FORMAT_RGBAF)
+var table := Image.create_empty(41,1,false,Image.FORMAT_RGBAF)
 var live := ImageTexture.create_from_image(table)
 var env: Environment
 var reference: Environment
@@ -46,6 +46,7 @@ func _init(node: Node) -> void:
 	sky.set_shader_parameter("ridges",ImageTexture.create_from_image(Mainland.profile(terrain.config.derive("art/mainland"))))
 	sky_resource.sky_material = sky
 	sky_resource.radiance_size = Sky.RADIANCE_SIZE_64
+	table.set_pixel(40,0,Color(1,1,1,1))
 	surfaces.setup(terrain,classic,table)
 
 

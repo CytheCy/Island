@@ -3,6 +3,7 @@ extends "../coast/coast.gd"
 const World = preload("world.gd")
 const Materials = preload("materials.gd")
 var details: Node3D
+var rocks: Node3D
 var preparation := {}
 var config: World
 var volume := VoxelLodTerrain.new()
@@ -42,7 +43,7 @@ func setup(world: World, path: String) -> void:
 		if world.plan.version>=2:
 			surface.set_shader_parameter("uplift",true)
 			volume.secondary_lod_distance = 64
-		if world.plan.version==4:
+		if world.plan.version>=4:
 			surface.set_shader_parameter("regional",true)
 			mesher.mesh_optimization_error_threshold = .006
 		clock = Time.get_ticks_usec()
@@ -105,7 +106,7 @@ func counts() -> Array:
 
 
 func metrics() -> String:
-	return ("\nBrush %.2f ms    Ray change %d ms" % [editor.cpu_us*.001,collision_ms])+"\n%d mesh blocks   %d data   %d jobs   %.1f MiB pool" % counts() + (details.metrics() if details else "")
+	return ("\nBrush %.2f ms    Ray change %d ms" % [editor.cpu_us*.001,collision_ms])+"\n%d mesh blocks   %d data   %d jobs   %.1f MiB pool" % counts() + (details.metrics() if details else "") + (rocks.metrics() if rocks else "")
 
 
 const Queries = preload("queries.gd")
@@ -195,13 +196,13 @@ func ready_to_walk() -> bool:
 		message = "Relocation timed out. Recovering near the meadow."
 		relocate(Vector3(0,queries.elevation(Vector2(0,10))+1,10))
 		return false
-	if quiet<6:
+	if quiet<6 or (rocks and not rocks.ready_at(p)):
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(p+Vector3.UP,p+Vector3.DOWN*28,1,[player.get_rid()])
+	var ray := PhysicsRayQueryParameters3D.create(p+Vector3.UP,p+Vector3.DOWN*28,5 if rocks else 1,[player.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	var capsule := PhysicsShapeQueryParameters3D.new()
 	capsule.shape = player.get_node("Body").shape
-	capsule.collision_mask = 1
+	capsule.collision_mask = 5 if rocks else 1
 	capsule.exclude = [player.get_rid()]
 	capsule.transform = Transform3D(Basis.IDENTITY,p+Vector3.UP*.95)
 	var blocked := not get_world_3d().direct_space_state.intersect_shape(capsule,1).is_empty()

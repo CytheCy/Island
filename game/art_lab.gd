@@ -94,6 +94,7 @@ func _build() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	_geology(list)
 	_details(list)
 	var schema := Styles.limits(Styles.SALISH)
 	for key: String in schema:
@@ -349,6 +350,9 @@ func _ensure_camera() -> void:
 
 
 func navigate(step: int) -> void:
+	if rock_study:
+		_rock_view(1+posmod(rock_picker.selected-1+step,RockGallery.Forms.NAMES.size()))
+		return
 	if bench and gallery.selected>0:
 		_gallery(1+posmod(gallery.selected-1+step,Catalog.NAMES.size()))
 		return
@@ -366,6 +370,7 @@ func navigate(step: int) -> void:
 
 
 func walk() -> void:
+	_close_rocks()
 	if bench:
 		gallery.select(0)
 		bench.free()
@@ -391,6 +396,8 @@ func _baseline(on: bool) -> void:
 
 
 func inspect_samples(index: int) -> void:
+	if index:
+		_close_rocks()
 	if game.developer.overhead:
 		note.text = "Exit overhead with F7 first"
 		samples.select(0)
@@ -549,3 +556,79 @@ func _gallery(index: int) -> void:
 	camera.position = bench.position+Vector3(0,.52,1.47)
 	camera.look_at(bench.position+Vector3(0,.04,.83))
 	probe.text = location+"    /    3 enlarged variations     [ ]   Next family     G   Compare     R   Walk"
+
+
+const RockGallery = preload("../art/rocks/gallery.gd")
+var rock_picker := OptionButton.new()
+var rock_study: RockGallery
+var rock_controls := {"Variant":-1,"Geometry":2,"Shadows":1,"Palette":-1,"Range":36,
+	"Density":1.,"Weathering":1.,"Minerals":1.,"Moss and lichen":1.,"Fractures":1.,
+	"Geological shading":true,"Independent rocks":true}
+
+
+func _geology(list: Control) -> void:
+	_label(list,"Geology",17)
+	rock_picker.add_item("Rock gallery")
+	for family in RockGallery.Forms.NAMES:
+		rock_picker.add_item(family)
+	rock_picker.item_selected.connect(_rock_view)
+	list.add_child(rock_picker)
+	for key: String in ["Geological shading","Independent rocks","Collision","Supports","LOD"]:
+		if key!="Geological shading" and not terrain.rocks:
+			continue
+		var check := CheckBox.new()
+		check.text = key
+		check.button_pressed = rock_controls.get(key,false)
+		check.toggled.connect(_rock_control.bind(key))
+		list.add_child(check)
+	for key: String in ["Variant","Palette","Geometry","Shadows","Weathering","Minerals","Moss and lichen","Fractures","Range","Density"]:
+		var line := _row(list)
+		_label(line,{"Palette":"Palette (-1 Auto)","Variant":"Variant (-1 All)","Range":"Distance (m)"}.get(key,key),14).custom_minimum_size.x = 155
+		var field := SpinBox.new()
+		field.min_value = {"Palette":-1,"Variant":-1,"Range":20}.get(key,0)
+		field.max_value = {"Palette":7,"Variant":9,"Range":36,"Density":1}.get(key,2)
+		field.step = 1. if key in ["Palette","Variant","Geometry","Shadows","Range"] else .05
+		field.value = rock_controls[key]
+		field.value_changed.connect(_rock_control.bind(key))
+		line.add_child(field)
+
+
+func _rock_control(value: Variant,key: String) -> void:
+	if key in ["Variant","Palette","Geometry","Shadows","Range"]:
+		value = int(value)
+	rock_controls[key] = value
+	var c := rock_controls
+	art.table.set_pixel(40,0,Color(c.Weathering if c["Geological shading"] else -1.,c.Minerals,c["Moss and lichen"],c.Fractures))
+	art.live.update(art.table)
+	if terrain.rocks:
+		terrain.rocks.visible = c["Independent rocks"]
+		if terrain.rocks.settings.has(key):
+			terrain.rocks.tune(value,key)
+	if rock_study:
+		_rock_view(rock_picker.selected)
+
+
+func _close_rocks() -> void:
+	if rock_study:
+		rock_study.free()
+		rock_study = null
+		rock_picker.select(0)
+
+
+func _rock_view(index: int) -> void:
+	if not index:
+		if rock_study:
+			walk()
+		return
+	_ensure_camera()
+	if bench:
+		bench.free()
+		bench = null
+		samples.select(0)
+		gallery.select(0)
+	if not rock_study:
+		rock_study = RockGallery.new()
+		terrain.add_child(rock_study)
+	rock_picker.select(index)
+	location = RockGallery.Forms.NAMES[index-1]
+	rock_study.display(camera,art,index-1,rock_controls)

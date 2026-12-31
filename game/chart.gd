@@ -44,13 +44,13 @@ func _draw() -> void:
 	for i in plan.harbors.size():
 		var c := plan.harbors[i]
 		var p: Vector2 = size*.5+pan+c.shore*edge/4096.
-		if overlay==22 and plan.version==4:
+		if overlay==22 and plan.version>=4:
 			draw_circle(p,11,Color("80dfad") if plan.access.terraces[i]>=6400 else Color("bc876e"))
 		if overlay:
 			draw_line(p,size*.5+pan+c.water*edge/4096.,Color.WHITE,2.)
 		draw_circle(p,9 if i==site else 4,Color("112f35"))
 		draw_circle(p,6 if i==site else 2,Color("ffce75") if i==site else Color.WHITE)
-	if overlay==21 and plan.version==4:
+	if overlay==21 and plan.version>=4:
 		for path: Dictionary in plan.access.routes.values():
 			var points := PackedVector2Array()
 			for k: int in path.cells:

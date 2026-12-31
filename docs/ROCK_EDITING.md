@@ -1,0 +1,13 @@
+# Editing and restoring rock support
+
+Substantial bedrock remains editable via F4. A terrain ray passes through independent objects to the ground. Digging a freestanding stone directly, collecting resources and moving objects are outside this stage.
+
+The independent [stream](../art/rocks/stream.gd) samples the center and four points along the tangent axes with LOD0 rays. The center must be gently supported, the feet must have plausible heights, and the original and current nearby sign samples must agree at the center and, for larger objects, under the feet. These checks reject new room floors, deep cuts and unsupported edges. At each checked point, half-meter samples extend down both the vertical and the inverse surface normal to at least 0.68 times the length plus 25 cm. Air in either column rejects the claim. This caught a block protruding through the roof of a natural recess on seed 158. The pose follows the surface normal and sinks by a stable fraction of length. Sparse support samples cannot detect every cavity under a broad block.
+
+All five brush operations, undo and redo emit the same meter-space changed signal. The rock stream examines nearby contacts immediately. A sign change drops the affected obstacle. Other owners remain while the dirty region waits for quiet terrain. Rebuilding resamples the contacts even when signs survived. A first test found a 4 mm translation difference on a neighboring rock after SQLite restore because simplified triangles can shift without changing sign. The stream now updates both transforms in place. If support disappears it removes the object until the original claim is valid again. No settling simulation runs.
+
+## Checkpoints
+
+The v5 dispatch uses the existing 13 configuration fields, 34 controls, four domain keys, sparse native database and seven-entry manifest including water suppression. Index 2 identifies the generator. Old checkpoints and v4 recipes keep their stored dispatch. Only new v5 geography uses this obstacle population. The same brush data restores the same placement inputs. Stable identity and a bounded candidate cache replace any need to serialize runtime object nodes. There is no new persistent override format. A future explicit removal system would require its own revision.
+
+The fixture writes to a disposable XDG data directory. It checks stable millimeter-rounded positions, family keys and signed IDs near the edited block, compares pre-edit and undo snapshots, compares the cut and redo, then starts another process. The [report](STAGE_04C_REPORT.md) records the results. Never use a personal checkpoint for the fixture.

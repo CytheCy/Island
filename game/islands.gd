@@ -321,8 +321,10 @@ func _process(_delta: float) -> void:
 		if restoring and restoring.data[2]==1:
 			active = Plan.new()
 		else:
-			var ver: int = restoring.data[2] if restoring else 4
+			var ver: int = restoring.data[2] if restoring else int(queued.recipe.get("version",5))
 			var next_plan: Geo = Geo.new() if ver==2 else (Hydro.new() if ver==3 else Island.new())
+			if ver==5:
+				next_plan = preload("../island/bedrock.gd").new()
 			var seeds: Dictionary = restoring.data[10] if restoring else queued
 			next_plan.coast_seed = seeds.coast_seed
 			next_plan.geo_seed = seeds.geo_seed

@@ -21,3 +21,7 @@ The fourth key in [Salish v4](ISLAND_CHARACTER.md) selects shared biases. Indivi
 ## Stage 4A.1
 
 The display-only domain `World.derive("art/mainland")` supplies the independent [horizon profile](DISTANT_MAINLAND.md). It consumes no generation random draws and adds no field to the recipe or manifest.
+
+## Salish v5
+
+The native field uses the geological key with `rocks` indices 1, 2 and 3. [Loose masses](BOULDER_DISTRIBUTION.md) use the world key, `rocks` and the geology key as index. Signed slots seed independent draws. The accepted coast, district map, water graph and character draws are inherited unchanged. Gallery variants use their own fixed keys.

@@ -5,7 +5,7 @@ cd -- "$(dirname -- "$0")/.."
 mkdir -p benchmarks/details
 case ${1:-test} in
     traversal)
-        DETAIL_ROUTE=1 GROUND_ROUTE=1 TAG=-b1 ./tests/art_benchmark.sh 1800 5
+        DETAIL_ROUTE=1 GROUND_ROUTE=1 TAG="${TAG:--b1}" ./tests/art_benchmark.sh 1800 5
         ;;
     profile)
         TAG=-off ./tests/art.sh detail_cost 0 --disable-vsync

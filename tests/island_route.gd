@@ -189,7 +189,7 @@ func overview() -> void:
 	cam.far = 6200
 	cam.near = 50
 	cam.position = Vector3(0,2650,750)
-	if terrain.config.plan.version==4:
+	if terrain.config.plan.version>=4:
 		# Leave room for the near edge of the entire 4,096 m square.
 		cam.position = Vector3(0,3360,460)
 		cam.fov = 72.
@@ -396,6 +396,9 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 	var edit_ok := false
 	var history_step := 0
 	var detail_route := OS.get_environment("DETAIL_ROUTE")=="1"
+	var rock_trial: RefCounted
+	if terrain.rocks and detail_route:
+		rock_trial = preload("rock_route.gd").new(terrain,235. if duration>=900 else 2.)
 	var reversal := 0
 	var move_time := -5.
 	var detour := 0.
@@ -443,6 +446,8 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 					print("FIELD ",trace," y ",walker.position.y," moisture ",plan.moisture[Plan.index(xz)]/255.," pitch ",cam.rotation.x)
 				if detail_route:
 					print("DETAIL ",trace,terrain.details.metrics())
+					if terrain.rocks:
+						print("GEO ",trace,terrain.rocks.metrics())
 				print("RENDER ",trace," ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 					" ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," ",Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED))
 			print("TRACE ",trace," m ",travel," p ",walker.position," RSS/HWM ",memory(),counts,
@@ -450,6 +455,14 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 			trace += 10
 		if t>=duration:
 			break
+		if rock_trial and rock_trial.step(t):
+			if game.loading:
+				move_time = t
+			prev = walker.position
+			check_time = t
+			checkpoint = prev
+			ground += 1
+			continue
 		if t<duration*.8:
 			if art_benchmark:
 				cam.rotation.x = -.21-.62*pow(maxf(0.,sin(t*.18)),6.)
@@ -485,7 +498,7 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 			travel += p.distance_to(prev) if p.distance_to(prev)<2. else 0.
 			prev = p
 			Input.action_release("jump")
-			if not edited and t>duration*.38 and not game.loading and walker.is_on_floor() and plan.version==4:
+			if not edited and t>duration*.38 and not game.loading and walker.is_on_floor() and plan.version>=4:
 				var cut := p+Vector3.RIGHT*5.
 				cut.y = terrain.queries.elevation(Vector2(cut.x,cut.z))-.35
 				edit_ok = terrain.editor.apply("dig",cut,1.5)
@@ -792,7 +805,7 @@ func frame(label: String, pos: Vector3, aim: Vector3) -> void:
 
 
 func restart(read: bool) -> void:
-	for version in [1,2,3,4]:
+	for version in [1,2,3,4,5]:
 		var path := "user://fixture%d.dat"%version
 		if read:
 			var fixture: Array = FileAccess.open(path,FileAccess.READ).get_var()
@@ -815,9 +828,9 @@ func restart(read: bool) -> void:
 			var plan: Plan = Plan.new() if version==1 else preload("../island/geology.gd").new()
 			if version>=3:
 				plan = preload("../island/hydrology.gd").new()
-			if version==4:
-				plan = Island.new()
-			assert(plan.generate(159 if version==4 else 155))
+			if version>=4:
+				plan = Island.new() if version==4 else preload("../island/bedrock.gd").new()
+			assert(plan.generate(159 if version>=4 else 155))
 			var world := World.new()
 			world.use_plan(plan,"Restart")
 			assert(game.production(world))
@@ -865,7 +878,7 @@ func restart(read: bool) -> void:
 
 func hike(plan: RefCounted) -> void:
 	var path: PackedVector3Array = plan.route
-	if plan.version==4:
+	if plan.version>=4:
 		var alternative: PackedVector3Array = plan.access.walk_in(plan)
 		if alternative:
 			path = alternative
@@ -882,7 +895,7 @@ func hike(plan: RefCounted) -> void:
 	var stale := 0
 	var high := 0.
 	var blocked := 0
-	if plan.version==4:
+	if plan.version>=4:
 		for site: Vector3 in path:
 			var sample: Dictionary = terrain.queries.surface(Vector2(site.x,site.z),true)
 			high = maxf(high,sample.slope)

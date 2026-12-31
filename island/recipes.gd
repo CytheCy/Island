@@ -9,7 +9,7 @@ const LIMIT := 98304
 static func make(plan: Island, title: String, locks: Array, site: int) -> Dictionary:
 	var image := plan.chart.duplicate()
 	image.resize(SIDE,SIDE,Image.INTERPOLATE_LANCZOS)
-	return {"format":1,"generator":"salish","version":4,"name":title,"seed":plan.key,
+	return {"format":1,"generator":"salish","version":plan.version,"name":title,"seed":plan.key,
 		"domains":[plan.coast_seed,plan.geo_seed,plan.hydro_seed,plan.character_seed],
 		"settings":plan.settings.duplicate(),"locks":locks.duplicate(),"site":site,
 		"thumbnail":Marshalls.raw_to_base64(image.get_data()),
@@ -24,7 +24,7 @@ static func integer(v: Variant) -> bool:
 static func valid(r: Dictionary) -> bool:
 	if not r.get("generator") is String or r.generator!="salish":
 		return false
-	if not integer(r.get("version")) or r.version!=4 or not integer(r.get("format")) or r.format!=1:
+	if not integer(r.get("version")) or int(r.version) not in [4,5] or not integer(r.get("format")) or r.format!=1:
 		return false
 	for k: String in ["name","thumbnail","summary","chart"]:
 		if not r.get(k) is String:

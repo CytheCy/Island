@@ -94,7 +94,7 @@ static func _regional(plan: RefCounted) -> Image:
 	var data := PackedByteArray()
 	data.resize(512*512*4)
 	var moisture: PackedByteArray = plan.moisture if plan.version>=3 else PackedByteArray()
-	var district: PackedByteArray = plan.district if plan.version==4 else PackedByteArray()
+	var district: PackedByteArray = plan.district if plan.version>=4 else PackedByteArray()
 	var exposure: PackedByteArray = plan.exposure
 	for i in 512*512:
 		data[4*i] = 120 if moisture.is_empty() else moisture[i]

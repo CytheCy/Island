@@ -47,7 +47,7 @@ func _initialize() -> void:
 		var file := FileAccess.open("user://expected",FileAccess.WRITE)
 		file.store_buffer(plan.heights.to_byte_array())
 		file.store_var(plan.water.quads)
-		for pair: Array in [["version",5],["settings",[INF]],["locks",[]],["site",-1],["seed",1.1],["thumbnail","bad"]]:
+		for pair: Array in [["version",6],["settings",[INF]],["locks",[]],["site",-1],["seed",1.1],["thumbnail","bad"]]:
 			var bad := r.duplicate()
 			bad[pair[0]] = pair[1]
 			assert(not Recipes.valid(bad))

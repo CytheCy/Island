@@ -36,6 +36,10 @@ func _ready() -> void:
 		seeds = [selection] if selection else [158,845305,845530]
 	if mode in ["sheets","salish"]:
 		seeds = SERIES.keys() if not selection else [selection]
+	if mode=="detail_rocks":
+		seeds = [selection] if selection else [845305,845310,845306,845643,845571,158]
+	if mode=="diagnose":
+		seeds = [845305,845305]
 	if mode=="native":
 		seeds = [158,845305]
 	if mode=="cycles":
@@ -48,7 +52,7 @@ func _ready() -> void:
 		seeds = [158,845530]
 	var trial := 0
 	for key: int in seeds:
-		var plan := Island.new()
+		var plan := preload("../island/bedrock.gd").new() if mode in ["detail_rocks","detail_layers","detail_presets"] or OS.get_environment("ROCKS")=="1" else Island.new()
 		assert(plan.generate(key))
 		if mode=="check":
 			var before := Time.get_ticks_usec()
@@ -59,6 +63,8 @@ func _ready() -> void:
 			assert(cached.to_byte_array()==rebuilt.to_byte_array())
 		var world := World.new()
 		world.use_plan(plan,"Art",plan.access.primary)
+		if mode=="diagnose" and trial==1:
+			world.facets = 0.
 		if mode=="cycles":
 			plan.compact()
 			var before := Time.get_ticks_usec()
@@ -72,6 +78,10 @@ func _ready() -> void:
 		var integrated := Time.get_ticks_usec()
 		game.developer.open_art()
 		art = game.developer.art_lab.art
+		if mode=="diagnose" or OS.get_environment("ROCK_SHADER")=="0":
+			art.table.set_pixel(40,0,Color(-1.,0.,0.,0.))
+		if terrain.rocks and OS.get_environment("ROCK_DRAW")=="0":
+			terrain.rocks.visible = false
 		if mode=="check":
 			assert(art.style==Styles.SALISH)
 		game.developer.art_lab.choose(key%6 if mode=="cycles" else 0)
@@ -98,9 +108,28 @@ func _ready() -> void:
 			cam.top_level = true
 			views = Views.new(terrain)
 			match mode:
+				"detail_rocks":
+					await _ground_plate(key,false)
+					if key==158:
+						var panel: Node = game.developer.art_lab
+						for j in 11:
+							panel._rock_view(j+1)
+							await snap("../rocks/family-%02d"%j)
+						panel._rock_control(2,"Variant")
+						await snap("../rocks/specimen")
+						panel._close_rocks()
+						panel.camera.free()
+						panel.camera = null
+						cam.make_current()
+				"diagnose":
+					art.select(5)
+					for label in ["Cliff","Rock"]:
+						await _at(label)
+						await _diagnose(label,trial)
+					trial += 1
 				"ground","ground_native","details":
 					await _ground_plate(key,mode=="ground_native")
-				"ground_cost","ground_motion","ground_features","detail_cost","detail_motion","detail_native","detail_stress":
+				"ground_cost","ground_motion","ground_features","detail_cost","detail_layers","detail_presets","detail_motion","detail_native","detail_stress":
 					await _matched(mode)
 					if mode=="detail_stress":
 						await _capacity()
@@ -210,7 +239,7 @@ func _switches() -> void:
 func _matched(mode: String) -> void:
 	var compare := mode.begins_with("ground_") or details
 	var film := mode in ["motion","ground_motion","detail_motion"]
-	var labels := ["Close","Shore","Creek","Summit","Cliff"] if mode in ["pacing","ground_cost","detail_cost","detail_native"] else ["Close"]
+	var labels := ["Close","Shore","Creek","Summit","Cliff"] if mode in ["pacing","ground_cost","detail_cost","detail_layers","detail_presets","detail_native"] else ["Close"]
 	if mode=="stalls":
 		labels = ["Close","Shore","Shore","Close","Shore"]
 	var samples := [[],[],[],[],[],[]]
@@ -232,11 +261,16 @@ func _matched(mode: String) -> void:
 			labels = ["Sand","Close"] if film else ["Sand"]
 		if not film:
 			samples = [[],[],[],[]] if mode!="detail_stress" else [[],[],[],[],[],[],[]]
+	if mode=="detail_presets":
+		samples = [[],[],[]]
 	var count := 144 if film and compare else (72 if film else 240)
+	var order := range(samples.size())
+	if mode=="detail_layers" and OS.get_environment("REVERSE_LAYERS")=="1":
+		order.reverse()
 	for label: String in labels:
 		await _at(label)
 		var base := cam.global_transform
-		for i in samples.size():
+		for i: int in order:
 			cam.global_transform = base
 			if details:
 				if film:
@@ -245,7 +279,22 @@ func _matched(mode: String) -> void:
 				var settings := {}
 				if mode=="detail_stress" and i>0:
 					settings = {"Density":[0.,1.,2.,4.,10.,.67,.67][i],"Budget":[0,2500,5000,10000,20000,5000,5000][i],"Distance":24 if i==4 else 16,"Shadows":1 if i==5 else 0}
-				terrain.details.configure(q,i>0,settings)
+				if mode=="detail_presets":
+					q = i
+					game.options.set_value("game","Quality",q)
+					game.apply()
+					assert(art.quality()==q and terrain.rocks.quality==q)
+				if mode=="detail_layers":
+					q = 1
+					art.table.set_pixel(40,0,Color(-1.,0.,0.,0.) if i==0 else Color.WHITE)
+					art.live.update(art.table)
+					terrain.rocks.visible = i>=2
+					terrain.rocks.body.collision_layer = 4 if i==3 else 0
+				if terrain.rocks:
+					terrain.rocks.quality = q
+					terrain.rocks.last = Vector3.INF
+					print("BOULDERS ",terrain.rocks.metrics())
+				terrain.details.configure(q,i>0 or mode in ["detail_layers","detail_presets"],settings)
 				await _wait_details()
 				print("PROFILE ",label," ",i,terrain.details.metrics()," ",memory())
 			elif compare:
@@ -656,7 +705,10 @@ func _ground_plate(key: int, native: bool) -> void:
 		labels.append("Excavation")
 	if native:
 		labels = ["Turf","Excavation"] if key==158 else ["Sand","Gravel"]
-	var prefix := ("../details/" if details else "../ground/")+("native" if native else "full")+"-"+str(key)+"-"
+	if terrain.rocks:
+		labels = {845305:["Cliff","Rock","RockEdge","Ridge"],845310:["Cliff"],845306:["Beach","Cliff"],
+			845643:["Summit"],845571:["PondEdge"],158:["Summit","Excavation"]}[key]
+	var prefix := ("../rocks/" if terrain.rocks else ("../details/" if details else "../ground/"))+("native" if native else "full")+"-"+str(key)+"-"
 	for label: String in labels:
 		var restrict := OS.get_environment("ART_VIEWS")
 		if restrict and not label in restrict.split(","):
@@ -706,7 +758,9 @@ func _ground_plate(key: int, native: bool) -> void:
 			await settle()
 			await _at(label)
 		await _pair(prefix+label)
-		if details and label in ["Sand","Gravel","Bank","RockEdge","Wet","PondEdge","Turf","DryFoot","Summit"]:
+		if terrain.rocks and label in ["Rock","Cliff","Summit","PondEdge"]:
+			await _rock_close(key,label)
+		elif not terrain.rocks and details and label in ["Sand","Gravel","Bank","RockEdge","Wet","PondEdge","Turf","DryFoot","Summit"]:
 			await _close(prefix,label)
 
 
@@ -796,6 +850,8 @@ func _water_edge(site: Vector3) -> Vector3:
 func _wait_details() -> void:
 	for i in 2400:
 		await get_tree().process_frame
+		if terrain.rocks and (terrain.rocks.todo or terrain.rocks.quiet):
+			continue
 		if not terrain.details.enabled or (terrain.details.center!=Vector2i.MAX and terrain.details.todo.is_empty() and terrain.details.pending.is_empty()):
 			return
 	assert(false,"Decoration queues failed to drain")
@@ -837,3 +893,55 @@ func _capacity() -> void:
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," RSS/HWM ",memory())
 		report_phase("FIXTURE "+str(count),times,last-start)
 	bench.free()
+
+
+func _diagnose(label: String, trial: int) -> void:
+	var center: Vector3 = views.sites[label][2]
+	var errors := PackedFloat32Array()
+	var space: PhysicsDirectSpaceState3D = terrain.get_world_3d().direct_space_state
+	for i in range(-16,17):
+		var p := center+Vector3.RIGHT*i*.5
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*24.,p-Vector3.UP*24.,1))
+		if hit:
+			errors.append(absf(hit.position.y-terrain.queries.elevation(Vector2(p.x,p.z),true)))
+	errors.sort()
+	print("CONTACT ",trial," ",errors.size()," ",errors[errors.size()>>1]," ",errors[-1])
+	if not graphics:
+		return
+	var path := "../rocks/%s-%d-"%[label,trial]
+	await snap(path+"default")
+	art.select(5,{"Faceting":0.,"Surface relief":0.})
+	await snap(path+"smooth")
+	var light: DirectionalLight3D = terrain.sun
+	light.visible = false
+	await snap(path+"ambient")
+	light.visible = true
+	art.select(5)
+	terrain.viewer.position += Vector3.RIGHT*112.
+	for i in 90:
+		await get_tree().physics_frame
+	while terrain.counts()[2]:
+		await get_tree().physics_frame
+	await snap(path+"coarse")
+
+
+func _rock_close(key: int,label: String) -> void:
+	var best := {}
+	var target: Vector3 = terrain.viewer.position
+	for items: Dictionary in terrain.rocks.cells.values():
+		for item: Dictionary in items.values():
+			if item.pose.origin.distance_to(target)>13.:
+				continue
+			if not best or item.length>best.length:
+				best = item
+	if not best:
+		return
+	var p: Vector3 = best.pose.origin
+	print("SPECIMEN ",key," ",label," ",best.id," ",best.key," ",p," ",best.length," talus ",best.talus)
+	var dir := Vector3(best.pose.basis.y.x,0,best.pose.basis.y.z).normalized()
+	if dir.length()<.5:
+		dir = Vector3.BACK
+	for j in 2:
+		cam.position = p+dir*(best.length*(1.16+j)+.55)+Vector3.UP*(.49*best.length+.55+j)
+		cam.look_at(p+Vector3.UP*best.length*.19)
+		await snap("../rocks/field-%d-%s-%d"%[key,label,j])

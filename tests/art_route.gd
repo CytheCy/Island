@@ -13,7 +13,7 @@ func _ready() -> void:
 		assert(game.resolution()==Vector2i(1600,900))
 	var style := int(args[3])
 	print("DISPLAY ",DisplayServer.get_name(),game.resolution()," sync ",DisplayServer.window_get_vsync_mode()," baseline ",memory())
-	var plan := Island.new()
+	var plan := preload("../island/bedrock.gd").new() if OS.get_environment("ROCKS")=="1" else Island.new()
 	assert(plan.generate(158))
 	print("PLAN ",plan.plan_ms," ",plan.draw_ms," ",plan.timings)
 	var world := World.new()
@@ -57,7 +57,14 @@ func _ready() -> void:
 				ground_stops.Gravel = Vector3(96,2.6,1640)
 				assert(terrain.details.enabled and terrain.details.quality==1)
 			print("GROUND Medium ",ground_stops)
-		await traverse(float(mode),plan)
+		if terrain.rocks and DisplayServer.get_name()=="headless":
+			var exercise := preload("rock_route.gd").new(terrain,0.)
+			var begin := Time.get_ticks_msec()
+			while exercise.step((Time.get_ticks_msec()-begin)*.001):
+				await get_tree().physics_frame
+			assert(exercise.landed and exercise.ceiling and exercise.edit)
+		else:
+			await traverse(float(mode),plan)
 	art = null
 	game.home()
 	for i in 90:

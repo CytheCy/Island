@@ -37,6 +37,12 @@ func _ready() -> void:
 	if "--island" in args:
 		if "art" in args and args[2]=="legacy":
 			_start_tool("res://tests/art_legacy.gd")
+		elif "art" in args and args[2]=="rock_expedition":
+			_start_tool("res://tests/rock_expedition.gd")
+		elif "art" in args and args[2]=="rock_walk":
+			_start_tool("res://tests/rock_walk.gd")
+		elif "art" in args and args[2] in ["rock_write","rock_read"]:
+			_start_tool("res://tests/rock_test.gd")
 		elif "art" in args and args[2] in ["ground_write","ground_read"]:
 			_start_tool("res://tests/ground_test.gd")
 		elif "art" in args:
@@ -73,6 +79,9 @@ func apply() -> void:
 	if developer and developer.presentation:
 		developer.presentation.graphics_quality = options.get_value("game","Quality",1)
 		developer.presentation.apply()
+		if lab.rocks:
+			lab.rocks.quality = developer.presentation.graphics_quality
+			lab.rocks.last = Vector3.INF
 		lab.details.configure(developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
 		if developer.art_lab:
 			developer.art_lab.refresh_details()
@@ -416,6 +425,7 @@ func _leave_production() -> void:
 		remove_child(developer)
 		developer.queue_free()
 		developer = null
+		walker.set_collision_mask_value(3,false)
 		walker.terrain = null
 		walker.eyes.make_current()
 		walker.eyes.far = 700
@@ -455,6 +465,11 @@ func production(world: RefCounted, restore := false) -> bool:
 		lab.details = load("res://art/details/stream.gd").new()
 		lab.add_child(lab.details)
 		lab.details.setup(lab,developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
+		if world.plan.version==5:
+			lab.rocks = load("res://art/rocks/stream.gd").new()
+			lab.add_child(lab.rocks)
+			lab.rocks.setup(lab,developer.presentation)
+			walker.set_collision_mask_value(3,true)
 		if previous>=0 or "--art-lab" in OS.get_cmdline_user_args():
 			developer.open_art(previous)
 	walker.terrain = lab

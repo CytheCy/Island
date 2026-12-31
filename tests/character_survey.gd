@@ -5,7 +5,8 @@ const Island = preload("../island/character.gd")
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	for j in int(args[1]):
-		var p := Island.new()
+		var compare := OS.get_environment("ROCK_SURVEY")=="1"
+		var p := preload("../island/bedrock.gd").new() if compare else Island.new()
 		var values := []
 		var key := int(args[0])+j
 		var group := args[2] if args.size()>2 else "default"
@@ -58,6 +59,10 @@ func _initialize() -> void:
 		stats.largest = 0
 		for pond in p.ponds:
 			stats.largest = maxi(stats.largest,pond.cells.size()*64)
+		if compare:
+			_compare(p,values,group)
+			print("MATCH ",JSON.stringify(stats))
+			continue
 		print("SURVEY ",JSON.stringify(stats))
 		var path := "res://benchmarks/character/%d"%key
 		p.chart.save_png(path+".png")
@@ -83,3 +88,21 @@ func example(p: Island) -> void:
 		candidates.append([c.shore.x,c.shore.y,c.water.x,c.water.y,p.access.terraces[j],p.usable_harbors[j]])
 	var sites := FileAccess.open("res://benchmarks/character/harbor-%d.json"%p.key,FileAccess.WRITE)
 	sites.store_string(JSON.stringify(candidates))
+
+
+func _compare(p: Island, values: Array, group: String) -> void:
+	assert(p.version==5)
+	var path := "res://benchmarks/character/%d"%p.key
+	var data := PackedByteArray()
+	for layer: PackedFloat32Array in [p.heights,p.soil,p.distance,p.fresh_distance,p.stream_distance]:
+		data.append_array(layer.to_byte_array())
+	for layer: PackedByteArray in [p.land,p.wetland,p.moisture,p.ridge,p.valley,p.district,p.access.reach]:
+		data.append_array(layer)
+	if group!="new" and FileAccess.file_exists(path+".bin"):
+		assert(data==FileAccess.get_file_as_bytes(path+".bin"))
+		assert(p.chart.get_data()==Image.load_from_file(path+".png").get_data())
+	else:
+		var old := Island.new()
+		assert(old.generate(p.key,values))
+		assert(old.heights==p.heights and old.chart.get_data()==p.chart.get_data())
+		assert(old.water.quads==p.water.quads and old.receiver==p.receiver and old.route==p.route)

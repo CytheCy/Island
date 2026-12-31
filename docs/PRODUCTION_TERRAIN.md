@@ -35,7 +35,7 @@ Stage 3C introduced [Salish v3 hydrology](HYDROLOGY.md). See [environmental quer
 
 ## Stage 3D
 
-The synthetic test and Lab are unchanged. New procedural visits use [Salish v4](ISLAND_CHARACTER.md). The lower-level terrain, checkpoint and water interfaces continue to serve the catalog's previous versions.
+The synthetic test and Lab are unchanged. New procedural visits use [Salish v5](ROCK_FORMATIONS.md) with the [v4 planner](ISLAND_CHARACTER.md). The lower-level terrain, checkpoint and water interfaces continue to serve the catalog's previous versions.
 
 ## Stage 4A.1
 
@@ -44,3 +44,7 @@ For procedural plans only, the production controls own one [presentation](SALISH
 ## Stage 4B.1
 
 [Physical ground decoration](GROUND_DECORATION.md) attaches only to procedural visits. Its short-range cells follow the existing viewer. The [support checks](DECORATION_EDITING.md) consume LOD0 collision and native samples and listen to the same changed signal as freshwater. No checkpoint, recipe, collision or voxel schema changes.
+
+## Stage 4C
+
+[Native bedrock](GEOLOGICAL_CORRECTIONS.md) changes the signed field and its local cover in v5. The clipboxes and Transvoxel extraction remain shared. The v5 visit also owns a [bounded rock population](BOULDER_DISTRIBUTION.md). Its [collision](ROCK_COLLISION.md) is separate from the volume. Terrain editing remains authoritative for [support](ROCK_EDITING.md). Use `./tests/rocks.sh` for a disposable graphical write and read test.

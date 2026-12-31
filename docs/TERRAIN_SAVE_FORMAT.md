@@ -24,3 +24,7 @@ The v3 configuration keeps 13 fields, with 22 resolved settings at index 9 and i
 ## Stage 3D
 
 Salish v4 retains the 13 metadata fields and the v3 seven-entry manifest with suppression bits. The generator number at index 2 is 4, index 9 contains 34 resolved controls and index 10 adds character_seed beside the other three keys. Metadata includes proposal and accepted controls. The loader dispatches explicitly by version, regenerates with those inputs, compares configuration and checks the database before restoring pose and changes. V1, v2 and v3 retain their generator and manifest rules. [Recipes](GENERATION_RECIPES.md) are separate JSON files and carry no playable identity or edits.
+
+## Stage 4C
+
+Salish v5 stores 5 at configuration index 2. Its remaining metadata layout, water bits, commit protocol and database format are unchanged from v4. Use the stored generator for loading. The same plan and seed can produce different unedited voxels between v4 and v5. Applying an old sparse database to the newer field would corrupt the meaning of edits. V5 reconstructs independent rocks from candidate IDs and [restored support](ROCK_EDITING.md). The stream and temporary F8 controls are absent from the manifest.
