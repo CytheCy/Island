@@ -25,3 +25,7 @@ Foreground, fullscreen and windowed testing, automated play and graphical integr
 ## Physical ground details
 
 Keep [ground objects](docs/GROUND_DECORATION.md) separate from physical material IDs, the saved plan and terrain collision. Use `./tests/details.sh test` for the isolated write/read fixture. Run `./tests/details.sh profile`, `gallery`, `motion` and `traversal` sequentially for rendering changes. The last runs for 30 minutes. Set SIZE for a different native resolution. Keep raw captures and logs in benchmarks/ and selected comparison sheets in docs/details/.
+
+## Populated world feasibility
+
+Keep [World Benchmark Lab](docs/WORLD_BENCHMARK_LAB.md) experiments in tests/world/ behind the disposable launcher. Use `python3 tests/world/lab.py test`, then run graphical cases sequentially. Keep machine logs and captures under benchmarks/world/. Do not use real saves or infer production capacity from proxies. Preserve native viewer ownership, versioned generators, physical collision independent of visuals and persistent IDs independent of scene nodes. See [architecture](docs/WORLD_ARCHITECTURE.md) and [evidence](docs/STAGE_04C1_BENCHMARKS.md). The proposed budgets and future stages are planning guidance.

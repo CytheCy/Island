@@ -2,6 +2,10 @@
 
 A cozy first-person exploration and future building game inspired by Washington's San Juan Islands. **Stage 3D** lets you compare, customize and explore independently saved islands. The earlier Cedar Cove walk, editable Terrain Lab and Production Terrain Test remain available as separate benchmarks. Building remains future work.
 
+## Stage 4C.1 · World Benchmark Lab
+
+The [feasibility report](docs/STAGE_04C1_REPORT.md) evaluates populated islands on the current development computer. After installing Godot and the pinned extension, run `python3 tests/world/lab.py test` for headless checks or `python3 tests/world/lab.py D --off` for a disposable village workload. See the [lab guide](docs/WORLD_BENCHMARK_LAB.md), [measurements](docs/STAGE_04C1_BENCHMARKS.md), [architecture](docs/WORLD_ARCHITECTURE.md) and [roadmap](docs/LONG_TERM_ROADMAP.md). The synthetic population is exclusive to the benchmark.
+
 ## Stage 4C · Rock formations
 
 **Generate New Island** uses Salish v5. Try seed **845305** and open **F8 → Geology** on the island. Choose a rock family, close the panel to inspect it, browse with **[ ]** and press **R** to walk. The cliff faces and outcrops are editable terrain. Larger loose stones have their own collision. Digging away their support removes them until the ground is restored.

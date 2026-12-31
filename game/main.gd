@@ -35,7 +35,9 @@ func _ready() -> void:
 	apply()
 	menu()
 	if "--island" in args:
-		if "art" in args and args[2]=="legacy":
+		if args.size()>1 and args[1]=="world":
+			_start_tool("res://tests/world/run.gd")
+		elif "art" in args and args[2]=="legacy":
 			_start_tool("res://tests/art_legacy.gd")
 		elif "art" in args and args[2]=="rock_expedition":
 			_start_tool("res://tests/rock_expedition.gd")

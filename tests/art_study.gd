@@ -295,7 +295,7 @@ func _matched(mode: String) -> void:
 					terrain.rocks.last = Vector3.INF
 					print("BOULDERS ",terrain.rocks.metrics())
 				terrain.details.configure(q,i>0 or mode in ["detail_layers","detail_presets"],settings)
-				await _wait_details()
+				await _wait_details(4800 if mode=="detail_stress" and i==4 else 2400)
 				print("PROFILE ",label," ",i,terrain.details.metrics()," ",memory())
 			elif compare:
 				art.previous_ground = i==0
@@ -847,8 +847,8 @@ func _water_edge(site: Vector3) -> Vector3:
 			result = Vector3(point.x,0,point.y)
 	return result
 
-func _wait_details() -> void:
-	for i in 2400:
+func _wait_details(limit := 2400) -> void:
+	for i in limit:
 		await get_tree().process_frame
 		if terrain.rocks and (terrain.rocks.todo or terrain.rocks.quiet):
 			continue
