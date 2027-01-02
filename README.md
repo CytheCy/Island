@@ -2,6 +2,16 @@
 
 A cozy first-person exploration and future building game inspired by Washington's San Juan Islands. **Stage 3D** lets you compare, customize and explore independently saved islands. The earlier Cedar Cove walk, editable Terrain Lab and Production Terrain Test remain available as separate benchmarks. Building remains future work.
 
+## Stage 4C.3 · Performance and travel safety
+
+The minimum gaming target is the ASUS Zenbook (155U, Intel MTL, 30 GiB shared, Fedora KDE) at **1600 × 900, Medium, 100%, Compatibility, consistent 60 FPS**. Use the Lenovo 81CT for development and relative measurements only. Higher quality can scale with dedicated graphics hardware.
+
+On a procedural island **Shift + F3** opens a live pedestrian support strip. F3 closes the diagnostics. Settings lets you override Salish material quality and decorative density and range independently of the main preset. Both default to Preset. See the [report](docs/STAGE_04C3_REPORT.md), [reproduction commands](docs/STAGE_04C3_BENCHMARKS.md), [support contract](docs/TRAVEL_SAFETY.md) and [graphics controls](docs/GRAPHICS_SCALABILITY.md).
+
+## Stage 4C.2 · Terrain reliability
+
+Run `./tests/world/contact.sh --headless` for the signed ground and seam fixtures. Run `python3 tests/world/compare.py` for a disposable, sequential 900p comparison with a portable JSON report. The long tests are separate. See the [stage report](docs/STAGE_04C2_REPORT.md), [benchmark commands](docs/STAGE_04C2_BENCHMARKS.md) and [collision findings](docs/COLLISION_RELIABILITY.md).
+
 ## Stage 4C.1 · World Benchmark Lab
 
 The [feasibility report](docs/STAGE_04C1_REPORT.md) evaluates populated islands on the current development computer. After installing Godot and the pinned extension, run `python3 tests/world/lab.py test` for headless checks or `python3 tests/world/lab.py D --off` for a disposable village workload. See the [lab guide](docs/WORLD_BENCHMARK_LAB.md), [measurements](docs/STAGE_04C1_BENCHMARKS.md), [architecture](docs/WORLD_ARCHITECTURE.md) and [roadmap](docs/LONG_TERM_ROADMAP.md). The synthetic population is exclusive to the benchmark.

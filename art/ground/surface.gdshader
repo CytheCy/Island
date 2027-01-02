@@ -12,6 +12,7 @@ uniform sampler2D wash : filter_linear_mipmap, repeat_enable;
 uniform sampler2D marks : filter_linear_mipmap, repeat_enable;
 uniform sampler2D shingle : filter_linear_mipmap, repeat_enable;
 uniform sampler2D duff : filter_linear_mipmap, repeat_enable;
+uniform vec3 pigments[13];
 uniform int study = 0;
 varying vec3 p;
 varying vec3 tint;
@@ -21,7 +22,7 @@ varying vec4 response;
 varying float clay;
 
 vec4 entry(int i) { return texelFetch(swatches,ivec2(i,0),0); }
-vec3 paint(int i) { return entry(i).rgb; }
+vec3 paint(int i) { return pigments[i]; }
 float sat(float v) { return clamp(v,0.,1.); }
 
 #include "res://art/rocks/stone.gdshaderinc"
@@ -42,6 +43,9 @@ void vertex() {
 	for(int i=0;i<4;i++) {
 		int id = min((ids>>(8*i))&255,9);
 		float w = float((weights>>(8*i))&255)/255.;
+		// Unused mix slots have exactly zero weight. Skip their three
+		// palette reads without changing the order of any contribution.
+		if (w==0.) continue;
 		tint += paint(id)*w;
 		groups += vec4(float(id==1),float(id>=7),float(id==5),float(id==6))*w;
 		clay += float(id==4)*w;

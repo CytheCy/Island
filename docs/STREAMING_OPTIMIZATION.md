@@ -1,0 +1,38 @@
+# Stage 4C.2 streaming
+
+## Request and publication
+
+One VoxelViewer still owns production streaming. Voxel Tools controls the clipboxes, workers, native mesh generation, shape attachment, collision updates, and cancellation. Terrain remains editable at 0.5 m. The movement gate tests the next position and the relocation gate waits for local LOD0, six quiet checks, nearby rock readiness, support and clearance. Shape activation has no graphics-quality switch.
+
+A relocation now records first local mesh coverage, first local coverage with an empty task counter and peak native tasks. A procedural landing has a 15 s no-progress watchdog and a 30 s absolute deadline. A new low in positive task counts, first local coverage, or the first drain gives evidence of progress. A timeout still offers shore recovery and keeps the walker disabled. The synthetic test keeps its 15 s limit. Whole-world drain can dominate time to play. On one 845305 headland visit local coverage appeared at 267 ms, drain at 3,229 ms and settled landing at 3,930 ms. Peak jobs were 19,023. Those numbers include a relocation, unlike G's timed travel window.
+
+The old test loop awaited `game.loading` indefinitely. The recovery menu intentionally keeps that flag true while awaiting human input. The automated wait now reports recovery and the active visit's target and queues, with its own wall deadline. `ROCK_WATCHDOG=1 TAG=-watch ./tests/rocks.sh --disable-vsync` forces the expired-clock branch, checks blocked movement and performs the explicit retry. This tests the hang mechanism. It cannot reconstruct the state of the earlier uninstrumented Lenovo timeout.
+
+## Contact work
+
+* The rock stream processes near cells first. A cell stays queued until its last candidate, even across the 900 µs slice boundary. Rechecking an edited cell restarts its cursor. Movement preserves relevant cursors and evicts the rest. An unfinished close cell still blocks relocation. The following detail process runs after collision updates.
+* Candidate cells beyond even the maximum visual range plus margin and physical range from **any** point in the viewer cell need no new owners. Spacing still considers neighbouring claims before support acceptance. Existing owners follow ordinary eviction. Medium mesh points are retained until the first physical activation needs convex shapes. The library then retains the shapes and releases the source. Hulls never depend on the active visual level. The rock builder sizes the vertex arrays once and computes its common smoothing weight once. One tiny original-density column buffer serves successive contacts on the main thread.
+* Detail jobs still own their candidate arrays, immutable plan input and visit-local seed. A job cannot outlive teardown. Movement or an intersecting edit marks stale work before it can place into a replacement cell. No shared cross-visit job broker was added. The two-worker limit, stable candidate order and placement cap remain. A frame attempts at most 40 candidates with an 800 µs soft target. First contact, mesh creation or an OS preemption can still exceed the slice.
+* The expensive path was requesting two complete 16³ buffers for a few column samples. Even a resident block can be a placeholder. The pinned storage copy may synchronously invoke the graph for its intersection. Detail support now caches aligned 4³ live and original tiles for the current job, preserving the enclosing data-block residency check. Each cold pair requests 128 samples instead of 8,192. Dense coverage may need many tiles. Player collision, brush, checkpoint and full terrain generation still use their prior data format.
+
+## Reading the trace
+
+`python3 tests/world/compare.py` runs two visits and two moving cases. In the raw five-second samples, `stream` is the extension's last update statistics in µs and drop counters. `jobs.main_thread` is the native main-thread task backlog, including progressive tasks. Counts across categories can overlap with running work. The public API does not expose per-request native worker start/finish, oldest age, upload time, mesh or collider attachment time. No estimated native timings are substituted. Probe CPU cost, attachment latency and aggregate thread occupancy have different meanings.
+
+`lifecycle` reports detail submit-to-worker and worker-finish-to-observed-completion peaks, total worker time, candidate and batch work, completed cell latency, sampled oldest request and ready count. `boulders` reports candidate selection, support, mesh and convex build, attachment, collision switches, release and retained candidate cells. Counters are cumulative per visit unless marked as peaks, counts of current work, or ages. Times are inclusive and cannot be added together. Unmeasured native waits, shader compilation and OS scheduling still affect process intervals. See [measurements](STAGE_04C2_BENCHMARKS.md).
+
+The script queues are spatially bounded. They drain when stationary in the fixtures. Continuous teleports can invalidate work before it runs. A global no-starvation guarantee, a native job quota and speed-dependent viewer priority would require further evidence or changes to the extension. There is no second speculative viewer.
+
+## Empty queue before publication
+
+A separate uncapped watchdog reader failed the 845305 identity comparison after the long tests. Seven expected IDs were absent. The reader was terminated after the assertion left the scene running. A deterministic reproduction invokes the rock stream twelve times immediately after production setup and before any physics update. In the failing version this consumed 29 cells with zero native jobs. The first native update had yet to submit its work. A premature contact miss could therefore become a cached rejection. This is a demonstrated mechanism, though the historical Lenovo run did not log enough state to attribute its hang to it.
+
+The rock stream now leaves requests queued through local terrain readiness and a physics tick. The existing inner-ring wait still runs before releasing the player. Retrying shore also clears the obsolete failure message. The injected test consumed zero cells too early in both writer and reader after the fix. Identity mismatches now exit explicitly. The regression fails on lost IDs, changed keys or millimeter-rounded positions. These changes affect the landing phase. Long-run measurements were collected before this last guard and are not a multi-hour validation of it.
+
+### Historical control
+
+The [isolated legacy test](../tests/world/legacy_timeout.sh) ran the original b43d3ce writer and wait loops uncapped on XWayland. Immediately after requesting the cliff, the fixture advanced the elapsed-time predicate beyond the old 15 s threshold. After 30 render frames it recorded both recovery and loading true with 10,635 native jobs. The first arrival had taken 3.536 s. No near-cliff snapshot appeared. The original wrapper ended the writer at 160 s with status 124. The outer diagnostic checked those conditions and exited successfully. This reproduces the stall after a forced expiry. It cannot establish whether the earlier 14.77 s Lenovo arrival was followed by the same expiry, another recovery path or a different failure.
+
+## Stage 4C.3
+
+See [directional demand](PREDICTIVE_STREAMING.md), the [cold edit gate](COLLISION_RELIABILITY.md) and [boulder measurements](FRAME_PACING.md). Rock placement reads a smaller subset of the immutable region plan. Its competition radius, execution order, geometry and physical activation distance are unchanged. The optional separate rock subject exists to keep physics centered during the disposable lead experiment. Ordinary play still has one centered viewer.

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -16,7 +17,7 @@ BASE = dict(platform=0, plants=0, crops=0, trees=0, foliage=0, ground=0, buildin
             people=0, herd=0, machines=0, traffic=0, vessels=0,
             hz=20, nav=4, animation=20, shadows=1, view=1024, density=100,
             cutout=1, moving=1, speed=0, lights=0, skin=1, checkpoint=0,
-            rss=1536)
+            timing=0, rss=1536)
 CASES = {
     'A': dict.fromkeys('objects humans animals robots vehicles boats hz nav animation'.split(), 0),
     'B': dict(plants=3000000, trees=150000, foliage=1200, ground=12000),
@@ -26,6 +27,8 @@ CASES = {
     'E': dict(trees=50000, foliage=40, buildings=50, people=60, machines=20, traffic=30, vessels=10),
     'F': dict(buildings=8, interior=400, people=6, lights=4, traffic=4),
     'G': dict(trees=50000, plants=300000, people=12, herd=4, machines=6, traffic=6, speed=50, checkpoint=10),
+    'retention': dict(speed=80),
+    'explore': dict(speed=80, checkpoint=60),
     'H': dict(plants=3000000, crops=300000, trees=150000, humans=1000, animals=3000, robots=500, vehicles=500, boats=150,
               objects=100000, foliage=300, buildings=60, people=100, machines=40,
               traffic=50, herd=40, vessels=15, nav=20),
@@ -34,7 +37,7 @@ LIMIT = dict(platform=1, plants=3000000, crops=300000, trees=150000, foliage=300
              objects=100000, humans=1000, animals=3000, robots=500, vehicles=500, boats=150,
              people=300, herd=200, machines=150, traffic=150, vessels=50, hz=60,
              nav=100, animation=60, shadows=1, view=2048, density=300, cutout=1,
-             moving=1, speed=80, lights=8, skin=1, checkpoint=300, rss=3072)
+             moving=1, speed=80, lights=8, skin=1, checkpoint=300, timing=1, rss=3072)
 
 
 def read(path):
@@ -55,6 +58,10 @@ def counters(pid):
             ident = (fields.get('drm-pdev'), fields['drm-client-id'])
             clients[ident] = int(fields['drm-engine-render'].split()[0])
     record = {'unix': time.time(), 'render_ns': sum(clients.values()) if clients else None}
+    sched = read(proc/'task'/str(pid)/'schedstat')
+    if sched:
+        runtime, delay, _ = map(int, sched.split())
+        record.update(runtime_ns=runtime, runqueue_ns=delay)
     main = read(proc/'task'/str(pid)/'stat')
     if main:
         fields = main.rsplit(')',1)[1].split()
@@ -90,13 +97,18 @@ def run(args):
             cmd.append('--fullscreen')
         if args.wayland:
             cmd += ['--display-driver','wayland']
-        cmd += ['--', '--island', 'world', json.dumps(cfg), name]
+        cmd += ['--', '--island', 'render' if args.case in ('render','gallery') else 'world', json.dumps(cfg), name]
     with tempfile.TemporaryDirectory() as home, (OUT / (name+'.jsonl')).open('w') as data, \
             (OUT / (name+'.log')).open('w') as log:
         env = dict(os.environ, XDG_DATA_HOME=home, ISLAND_TEST_HOME=home)
         def emit(row):
             print(json.dumps(row), file=data, flush=True)
-        emit(dict(command=cmd, config=cfg, clock_ticks=os.sysconf('SC_CLK_TCK')))
+        emit(dict(command=cmd, config=cfg, clock_ticks=os.sysconf('SC_CLK_TCK'), host=dict(
+            model=read(Path('/sys/class/dmi/id/product_name')), kernel=platform.release(),
+            cpu=next((line.split(':')[-1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
+                      if line.startswith('model name')), None),
+            ram=Path('/proc/meminfo').read_text().splitlines()[0], desktop=os.getenv('XDG_CURRENT_DESKTOP'),
+            session=os.getenv('XDG_SESSION_TYPE'), tuned=read(Path('/etc/tuned/active_profile')))))
         print(data.name, flush=True)
         p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + (args.seconds+100)*args.cycles + 120
@@ -112,7 +124,7 @@ def run(args):
                     values = stat.rsplit(')',1)[1].split()
                     rss = int(values[21])*os.sysconf('SC_PAGE_SIZE')/1048576
                     emit(dict(**counters(p.pid), time=time.monotonic(), cpu_ticks=int(values[11])+int(values[12]),
-                              rss=rss, ac=[read(f) for f in supplies],
+                              rss=rss, profile=read(Path('/sys/firmware/acpi/platform_profile')), ac=[read(f) for f in supplies],
                               package_mC=[read(d/'temp') for d in zones]))
                     if rss > cfg['rss']:
                         sys.exit('RSS cutoff')
@@ -142,7 +154,7 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=[*CASES, 'test'])
+    parser.add_argument('case', choices=[*CASES, 'test', 'render', 'gallery'])
     parser.add_argument('options', nargs='*', metavar='key=value')
     parser.add_argument('--seconds', type=int, default=15)
     parser.add_argument('--cycles', type=int, default=1)
@@ -151,6 +163,10 @@ if __name__ == '__main__':
     for flag in ('off','wayland','fullscreen','capture'):
         parser.add_argument('--'+flag, action='store_true')
     options = parser.parse_intermixed_args()
-    if not 1 <= options.seconds <= 1800 or not 1 <= options.cycles <= 5:
-        parser.error('Use 1–1800 seconds and 1–5 visits')
+    maximum = 7200 if options.case=='explore' else 1800
+    visits = 60 if options.case == 'retention' else 5
+    if not 1 <= options.seconds <= maximum or not 1 <= options.cycles <= visits:
+        parser.error(f'Use 1–{maximum} seconds and 1–{visits} visits')
+    if options.case == 'gallery':
+        options.cycles = 4
     run(options)

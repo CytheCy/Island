@@ -2,7 +2,8 @@ extends RefCounted
 const Forms = preload("forms.gd")
 const EDGE := 8
 const GRID := 4
-var plan: RefCounted
+const Character = preload("../../island/character.gd")
+var plan: Character
 var domain: int
 var field := FastNoiseLite.new()
 var cache := {}
@@ -36,6 +37,23 @@ func _talus(p: Vector2, h: float) -> float:
 	return smoothstep(4.,13.,rise)
 
 
+# V5 rocks only need these fields of the accepted character plan. The
+# candidate bounds leave a 32 m rim for gradient and curvature stencils.
+# Avoid building drainage, land-use and water dictionaries for each slot.
+func _site(p: Vector2) -> Dictionary:
+	var i := plan.index(p)
+	var harbor := 0.
+	for c: Dictionary in plan.harbors:
+		harbor = maxf(harbor,c.score*(1.-p.distance_to(c.water)/128.))
+	return {"height":plan.heights[i],"harbor":harbor,"slope":atan(plan.gradient(i).length()),
+		"distance":plan.distance[i],"exposure":plan.exposure[i]/255.,
+		"stream_distance":plan.stream_distance[i],"regional_hardness":plan.district[i]/255.,
+		"rock":plan.grade[i],"soil":plan.soil[i],"curvature":plan.curvature(i),
+		"erosion":plan.erosion[i],"agriculture":plan.access.farm[i]/255.,
+		"settlement":plan.access.settlement[i]/255.,"sediment":plan.sediment[i]/255.,
+		"moisture":plan.moisture[i]/255.}
+
+
 func candidates(cell: Vector2i) -> Array:
 	if cache.has(cell):
 		return cache[cell]
@@ -53,7 +71,7 @@ func candidates(cell: Vector2i) -> Array:
 		var cluster := .11+.89*smoothstep(-.18,.62,patch)
 		if rank>.67*cluster:
 			continue
-		var s: Dictionary = plan.query(p)
+		var s := _site(p)
 		if s.height< -3. or s.harbor>.39 or s.slope>.94:
 			continue
 		var shore: float = (1.-smoothstep(4.,38.,s.distance))*(.2+.8*s.exposure)

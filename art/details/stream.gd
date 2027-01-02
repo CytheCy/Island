@@ -28,10 +28,34 @@ var enabled := false
 var limit := 0
 var delay := 0
 var debug: MeshInstance3D
+var queued := {}
+var cancelled := 0
+var wait_peak := 0
+var publish_peak := 0
+var latency_peak := 0
+var release_us := 0
+var attach_us := 0
+var placement_us := 0
+
+
+func telemetry() -> Dictionary:
+	var oldest := Time.get_ticks_usec()
+	var ready := 0
+	for stamp: int in queued.values():
+		oldest = mini(oldest,stamp)
+	for job in pending:
+		oldest = mini(oldest,job.requested)
+		ready += int(job.task<0 or WorkerThreadPool.is_task_completed(job.task))
+	return {"oldest_us":Time.get_ticks_usec()-oldest,"ready":ready,"jobs":completed,
+		"worker_us":generated_us,"wait_peak_us":wait_peak,"publish_peak_us":publish_peak,
+		"latency_peak_us":latency_peak,"cancelled":cancelled,"release_us":release_us,
+		"attach_us":attach_us,"placement_us":placement_us,"reads":support.reads,
+		"read_us":support.read_us,"read_peak_us":support.peak_read_us,"capacity":batches.capacity}
 
 
 func setup(land: Node, level: int, on: bool) -> void:
 	terrain = land
+	process_priority = 1 # The viewer and rock collision update first.
 	support = Support.new(land)
 	add_child(batches)
 	terrain.editor.changed.connect(invalidate)
@@ -54,6 +78,8 @@ func configure(level: int, on: bool, overrides := {}) -> void:
 
 func _clear() -> void:
 	center = Vector2i.MAX
+	queued.clear()
+	cancelled += pending.size()
 	cells.clear()
 	todo.clear()
 	for job in pending:
@@ -72,6 +98,7 @@ func _exit_tree() -> void:
 
 
 func _remove(key: Vector2i) -> void:
+	var start := Time.get_ticks_usec()
 	if cells.has(key):
 		for item: Dictionary in cells[key]:
 			batches.release(item)
@@ -79,6 +106,7 @@ func _remove(key: Vector2i) -> void:
 	for job in pending:
 		if job.cell==key:
 			job.stale = true
+	release_us += Time.get_ticks_usec()-start
 
 
 func invalidate(area: AABB) -> void:
@@ -89,6 +117,7 @@ func invalidate(area: AABB) -> void:
 		if box.intersects(Rect2(Vector2(key*EDGE),Vector2.ONE*EDGE)):
 			_remove(key)
 			todo.push_front(key)
+			queued[key] = Time.get_ticks_usec()
 			invalidated += 1
 	delay = 4
 
@@ -101,6 +130,9 @@ func _schedule(key: Vector2i) -> void:
 	if quality==0:
 		limit = mini(limit,128)
 	todo.clear()
+	var previous := queued
+	queued = {}
+	var now := Time.get_ticks_usec()
 	for old: Vector2i in cells.keys():
 		if maxi(absi(old.x-key.x),absi(old.y-key.y))>radius:
 			_remove(old)
@@ -109,6 +141,7 @@ func _schedule(key: Vector2i) -> void:
 			var k := key+Vector2i(x,z)
 			if not cells.has(k):
 				todo.append(k)
+				queued[k] = previous.get(k,now)
 	todo.sort_custom(func(a: Vector2i,b: Vector2i) -> bool: return a.distance_squared_to(key)<b.distance_squared_to(key))
 	if settings.Cells:
 		_grid(radius)
@@ -155,6 +188,9 @@ func _process(_delta: float) -> void:
 	while pending.size()<2 and todo:
 		var job := Distribution.new()
 		job.cell = todo.pop_front()
+		job.requested = queued[job.cell]
+		queued.erase(job.cell)
+		job.submitted = Time.get_ticks_usec()
 		cells[job.cell] = []
 		pending.append(job)
 		var scale := maxf(settings.Stone,maxf(settings.Gravel,maxf(settings.Shell,maxf(settings.Organic,settings.Moss))))
@@ -166,21 +202,29 @@ func _process(_delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		job.task = -1
 		generated_us += job.elapsed
+		wait_peak = maxi(wait_peak,job.finished-job.elapsed-job.submitted)
+		publish_peak = maxi(publish_peak,Time.get_ticks_usec()-job.finished)
 		completed += 1
 	if job.stale:
+		cancelled += 1
 		pending.pop_front()
 		return
 	var items: Array = cells[job.cell]
-	for step in 56:
+	for step in 40:
 		if job.cursor>=job.candidates.size() or items.size()>=limit:
+			latency_peak = maxi(latency_peak,Time.get_ticks_usec()-job.requested)
 			pending.pop_front()
 			break
+		var stamp := Time.get_ticks_usec()
 		var item := support.place(job.candidates[job.cursor],job.blocks,domain,settings)
+		placement_us += Time.get_ticks_usec()-stamp
 		job.cursor += 1
 		if item:
+			stamp = Time.get_ticks_usec()
 			batches.insert(item)
+			attach_us += Time.get_ticks_usec()-stamp
 			items.append(item)
-		if Time.get_ticks_usec()-start>1150:
+		if Time.get_ticks_usec()-start>800:
 			break
 	var elapsed := Time.get_ticks_usec()-start
 	integrated_us += elapsed

@@ -53,3 +53,11 @@ People are shared capsule meshes with per-instance two-bone weighted skin and pr
 Ignored `benchmarks/world/` contains stdout, optional pre-sample JPGs and JSONL. The first row gives exact arguments. Linux process, AC, package temperature and deduplicated DRM render counters are sampled every second. Engine traces follow at five-second intervals, then nearest-rank statistics and shutdown counters. Native arrays give mesh blocks, data blocks, queued jobs and used pool MiB. Detail arrays give queued cells, pending jobs, cumulative integration and peak µs. Rock arrays give backlog, placement and peak µs. Bands run from full to abstract. Active is logical full-rate count.
 
 The summary uses OS samples inside the timed window only. CPU percentages are per logical core. Render percentage is client render-engine time divided by elapsed time. It includes all passes. Process and physics monitors are sampled Godot statistics. Main µs covers only timed lab work, including simulation, animation, motion and probes. Simulation includes scheduled work, navigation, placement dispatch and checkpoints. Draws and primitives are whole-scene counters. Frame percentiles include waits and trace overhead. [Benchmarks](STAGE_04C1_BENCHMARKS.md) describe the measured subset.
+
+## Stage 4C.2
+
+See [the portable comparison and additional cases](STAGE_04C2_BENCHMARKS.md). Only `explore` accepts up to 7,200 seconds per visit. It uses planned land strips and a developer camera. The first visit uses 158, subsequent visits use 845305, 845530, 845571 and 845643. The `render` case uses fixed frame counts and a private process, independent of the seconds option. Ground probes count every raw center miss before trying shorter same-column segments. The trace additionally reports [request lifetimes](STREAMING_OPTIMIZATION.md). The launcher keeps diagnostic images and timing logs under the ignored benchmark directory.
+
+## Stage 4C.3
+
+[Run the matrix](STAGE_04C3_BENCHMARKS.md) for 30-entry retention, paired shader captures, measured render timings and matched G50 pacing. Use the dedicated [forward travel fixture](PREDICTIVE_STREAMING.md) for single-viewer pressure and [swept support](TRAVEL_SAFETY.md). These cameras can cross unverified ground. Their paths never represent sanctioned gameplay motion.

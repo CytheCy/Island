@@ -2,6 +2,14 @@
 
 Stage 1 is a playable coastal benchmark for a cozy San Juan Islands exploration and building game. Preserve warm coastal colors, readable first-person views and the Intel 155U laptop as the performance target. Keep Cedar Cove free of voxels, building and world persistence. Preserve the optional Stage 2A Terrain Lab in `lab/`, its test bounds and benchmarks. Stage 2B lives in production/ and uses the pinned Voxel Tools extension. Keep synthetic validation separate from future Stage 3 geography.
 
+## Permanent performance priorities
+
+The minimum intended gaming computer is the ASUS Zenbook with Core Ultra 7 155U, integrated Intel MTL graphics and about 30 GiB shared RAM on Fedora KDE. Target consistent 60 FPS at 1600 × 900, Medium, 100% scale, Compatibility. The Lenovo 81CT (i5-8250U, UHD 620, 7.5 GiB, Fedora KDE) is for development, debugging and local relative comparisons only. Continue feature work there even below target. Never cap world complexity or game memory to fit it or add a separate Performance preset.
+
+Keep Low, Medium and High functional. Leave room above Medium for richer forests, longer presentation distances, detail, lighting and water on dedicated GPUs. Add Ultra only with measurable features. Keep manual settings, geography, collision, persistent identities and simulation independent. Never silently lower quality.
+
+Run the [4C.3 matrix](docs/STAGE_04C3_BENCHMARKS.md) for changes to coverage, rendering or resource lifetime. Keep the biased viewer in the disposable lab. Preserve the edit gate through every LOD, the single native viewer, independent comparisons of misses and sweeps, and the exact saved pose.
+
 ## Future island
 
 * Target an irregular, procedurally generated island with about 5 km² of land excluding surrounding ocean. Allow natural variation of roughly 4.5–5.5 km² across seeds. Use adjustable generation bounds provisionally set to 4,096 × 4,096 m. Keep the test scenes at their current scale.
@@ -29,3 +37,7 @@ Keep [ground objects](docs/GROUND_DECORATION.md) separate from physical material
 ## Populated world feasibility
 
 Keep [World Benchmark Lab](docs/WORLD_BENCHMARK_LAB.md) experiments in tests/world/ behind the disposable launcher. Use `python3 tests/world/lab.py test`, then run graphical cases sequentially. Keep machine logs and captures under benchmarks/world/. Do not use real saves or infer production capacity from proxies. Preserve native viewer ownership, versioned generators, physical collision independent of visuals and persistent IDs independent of scene nodes. See [architecture](docs/WORLD_ARCHITECTURE.md) and [evidence](docs/STAGE_04C1_BENCHMARKS.md). The proposed budgets and future stages are planning guidance.
+
+## Stage 4C.2 verification
+
+Run `./tests/world/contact.sh --headless` and `python3 tests/world/compare.py` after streaming changes. Check raw center misses separately from exact retries and shape casts. Compare raw field bytes before accepting generator changes. See [commands and run lengths](docs/STAGE_04C2_BENCHMARKS.md). Keep the survey camera and resource telemetry in the disposable lab. Preserve the movement, relocation and save barriers.

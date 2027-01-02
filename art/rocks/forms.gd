@@ -21,6 +21,8 @@ var bump: float
 var skew: float
 var sides: int
 var level: int
+var smooth_weight: float
+var cursor := 0
 
 
 func build(key: int, quality: int) -> ArrayMesh:
@@ -35,6 +37,13 @@ func build(key: int, quality: int) -> ArrayMesh:
 	bump = profile[3]
 	skew = rng.randf_range(-.22,.22)
 	sides = [6,10,16][level]
+	smooth_weight = .54*smoothstep(.55,.96,exponent)
+	var pieces := 3 if family==10 else (2 if family==4 or family==5 else 1)
+	var count: int = pieces*6*sides*[3,4,6][level]
+	vertices.resize(count)
+	colors.resize(count)
+	normals.resize(count)
+	cursor = 0
 	var size := Vector3(1.,profile[0]*rng.randf_range(.76,1.08),profile[1]*rng.randf_range(.81,1.09))
 	match family:
 		4:
@@ -50,6 +59,7 @@ func build(key: int, quality: int) -> ArrayMesh:
 			_piece(Vector3(.24,-.05,.21),size*Vector3(.35,.46,.52))
 		_:
 			_piece(Vector3.ZERO,size)
+	assert(cursor==count)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -103,7 +113,8 @@ func _face(a: Vector3,b: Vector3,c: Vector3,center: Vector3) -> void:
 		c = swap
 		n = -n
 	for p: Vector3 in [a,b,c]:
-		vertices.append(p)
-		normals.append(n.lerp((p-center).normalized(),.54*smoothstep(.55,.96,exponent)).normalized())
+		vertices[cursor] = p
+		normals[cursor] = n.lerp((p-center).normalized(),smooth_weight).normalized()
 		var value := .72+.31*smoothstep(-.16,.19,p.y)
-		colors.append(Color(value,value,value))
+		colors[cursor] = Color(value,value,value)
+		cursor += 1

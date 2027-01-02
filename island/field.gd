@@ -98,9 +98,14 @@ func _bedrock(plan: RefCounted) -> void:
 	var freedom := PackedFloat32Array()
 	resistance.resize(512*512)
 	freedom.resize(512*512)
+	# Borrow packed arrays once. Avoid three dynamic property reads and
+	# packed-array reference count changes for every regional sample.
+	var districts: PackedByteArray = plan.district
+	var fresh: PackedFloat32Array = plan.fresh_distance
+	var streams: PackedFloat32Array = plan.stream_distance
 	for i: int in plan.cells:
-		resistance[i] = plan.district[i]/255.
-		freedom[i] = smoothstep(10.,32.,minf(plan.fresh_distance[i],plan.stream_distance[i]))
+		resistance[i] = districts[i]/255.
+		freedom[i] = smoothstep(10.,32.,minf(fresh[i],streams[i]))
 	for p: Vector3 in plan.route:
 		freedom[plan.index(Vector2(p.x,p.z))] *= .15
 	for site: Vector3 in plan.sites:

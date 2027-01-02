@@ -11,6 +11,7 @@ const SCALES := [0.5, 0.67, 0.8, 1.0]
 var panel := PanelContainer.new()
 var pages := VBoxContainer.new()
 var stats := Label.new()
+var support_overlay: Control
 var playing := false
 var editing := false
 var options := ConfigFile.new()
@@ -35,7 +36,11 @@ func _ready() -> void:
 	apply()
 	menu()
 	if "--island" in args:
-		if args.size()>1 and args[1]=="world":
+		if args.size()>1 and args[1]=="contact":
+			_start_tool("res://tests/world/travel.gd" if OS.get_environment("TRAVEL")=="1" else "res://tests/world/contact.gd")
+		elif args.size()>1 and args[1]=="render":
+			_start_tool("res://tests/world/render.gd")
+		elif args.size()>1 and args[1]=="world":
 			_start_tool("res://tests/world/run.gd")
 		elif "art" in args and args[2]=="legacy":
 			_start_tool("res://tests/art_legacy.gd")
@@ -72,6 +77,12 @@ func _start_tool(path: String) -> void:
 	add_child(tool)
 
 
+# Zero follows the preset, so existing settings need no migration.
+func visual_level(key: String, fallback := -1) -> int:
+	var level := int(options.get_value("game",key,0))-1
+	return level if level in [0,1,2] else fallback
+
+
 func apply() -> void:
 	walker.sensitivity = options.get_value("game","Sensitivity",0.12)
 	walker.eyes.fov = options.get_value("game","Field of view",72)
@@ -80,11 +91,12 @@ func apply() -> void:
 		lab.quality(options.get_value("game","Quality",1))
 	if developer and developer.presentation:
 		developer.presentation.graphics_quality = options.get_value("game","Quality",1)
+		developer.presentation.material_level = visual_level("Salish material")
 		developer.presentation.apply()
 		if lab.rocks:
 			lab.rocks.quality = developer.presentation.graphics_quality
 			lab.rocks.last = Vector3.INF
-		lab.details.configure(developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
+		lab.details.configure(visual_level("Island decoration",developer.presentation.graphics_quality),options.get_value("game","Ground details",true))
 		if developer.art_lab:
 			developer.art_lab.refresh_details()
 	coast.quality(options.get_value("game","Quality",1))
@@ -144,6 +156,7 @@ func _button(title: String, action: Callable, primary := false) -> void:
 
 
 func _clear() -> void:
+	pages.add_theme_constant_override("separation",10)
 	for child in pages.get_children():
 		pages.remove_child(child)
 		child.queue_free()
@@ -250,12 +263,16 @@ func play() -> void:
 func settings() -> void:
 	editing = true
 	_clear()
+	if get_viewport().size.y<840:
+		pages.add_theme_constant_override("separation",1)
 	_label("Settings",36)
 	_slider("Sensitivity",0.02,0.4,0.01,0.12)
 	_slider("Field of view",55,100,1,72)
 	pending_style = -1
 	_choice(STYLE_KEY,ArtStyles.NAMES,ArtStyles.SALISH)
 	_choice("Quality",["Low","Medium","High"],1)
+	for key: String in ["Salish material","Island decoration"]:
+		_choice(key,["Preset","Low","Medium","High"],0)
 	_choice("Render scale",["50%","67%","80%","100%"],3)
 	for key: String in ["Fullscreen","VSync","Ground details"]:
 		var toggle := CheckButton.new()
@@ -322,7 +339,16 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F3:
-		stats.visible = not stats.visible
+		if event.shift_pressed and developer and lab:
+			stats.show()
+			if support_overlay:
+				_close_support()
+			else:
+				support_overlay = load("res://game/support_overlay.gd").new()
+				$UI.add_child(support_overlay)
+		else:
+			stats.visible = not stats.visible
+			_close_support()
 	elif event.keycode == KEY_ESCAPE:
 		if editing:
 			save_settings()
@@ -357,6 +383,8 @@ func _process(delta: float) -> void:
 		RenderingServer.get_current_rendering_method(),resolution()]
 	if lab:
 		stats.text += "\n"+STYLES[lab.mode]+lab.metrics()
+		if support_overlay:
+			support_overlay.refresh(lab,options.get_value("game","Quality",1))
 
 
 const STYLES = preload("lab_controls.gd").STYLES
@@ -422,7 +450,14 @@ func production_menu() -> void:
 	_button("Back",menu)
 
 
+func _close_support() -> void:
+	if support_overlay:
+		support_overlay.queue_free()
+		support_overlay = null
+
+
 func _leave_production() -> void:
+	_close_support()
 	if developer:
 		remove_child(developer)
 		developer.queue_free()
@@ -466,7 +501,7 @@ func production(world: RefCounted, restore := false) -> bool:
 		developer.present(index if index>=0 and index<ArtStyles.NAMES.size() else ArtStyles.SALISH)
 		lab.details = load("res://art/details/stream.gd").new()
 		lab.add_child(lab.details)
-		lab.details.setup(lab,developer.presentation.graphics_quality,options.get_value("game","Ground details",true))
+		lab.details.setup(lab,visual_level("Island decoration",developer.presentation.graphics_quality),options.get_value("game","Ground details",true))
 		if world.plan.version==5:
 			lab.rocks = load("res://art/rocks/stream.gd").new()
 			lab.add_child(lab.rocks)

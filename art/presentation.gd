@@ -11,6 +11,7 @@ var classic := ShaderMaterial.new()
 var ground := classic
 var previous_ground := false
 var graphics_quality := 1
+var material_level := -1
 var table := Image.create_empty(41,1,false,Image.FORMAT_RGBAF)
 var live := ImageTexture.create_from_image(table)
 var env: Environment
@@ -77,7 +78,7 @@ func detailed() -> bool:
 
 
 func quality() -> int:
-	return mini(graphics_quality,int(values.Quality))
+	return mini(material_level if material_level>=0 else graphics_quality,int(values.Quality))
 
 
 func apply() -> void:

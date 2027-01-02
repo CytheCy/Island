@@ -1,8 +1,14 @@
-# Dependency order after 4C.1
+# Development after 4C.3
 
-This is a proposal. Stage 4C.1 ends with the lab and review. The following work is unstarted.
+## Permanent priorities
 
-1. **Performance and correctness gate.** Profile the v5 graph, completion bursts, contact placement and first-use shaders on the reference laptop. Validate physical access, freshwater geometry corrections, movement on steps and slopes, and water rendering. Recheck transitions and cuts before material weathering and further visual optimization.
+Build toward an inhabited, editable San Juan island with approximately 5 km² of land. The minimum gaming machine is an ASUS Zenbook, Core Ultra 7 155U, integrated Intel MTL, approximately 30 GiB shared RAM, Fedora KDE. Aim for consistently paced 60 FPS at 1600 × 900 Medium, 100% scale, Compatibility. Use the Fedora KDE Lenovo 81CT (i5-8250U, UHD 620, 7.5 GiB) for development, regressions and relative profiling. Its speed and memory do not constrain art, simulation or production budgets. No dedicated Performance tier.
+
+Treat Medium as the reference. Scale High and eventually Ultra on more capable GPUs with denser decorative planting, farther detail, lighting, shadows and better water as those features become available. Keep gameplay and saved world identity independent of presentation. Preserve user control. See [4C.3 findings](STAGE_04C3_REPORT.md), [graphics integration](GRAPHICS_SCALABILITY.md) and [resource budgets](PERFORMANCE_BUDGETS.md).
+
+## Dependency order
+
+1. **Stage 4D decision.** Stage 4C.3 recommends proceeding to environmental art. Retain the correctness gate in the stage report. Continue contact, edit and performance regression checks alongside environmental work. Keep high-speed motion disabled pending a swept braking envelope on real routes. Retain the single centered viewer for walkers. Investigate native graph compilation separately. No further stage has been implemented here.
 2. **World foundations.** Establish island-scoped IDs, versioned sparse overrides, edit revisions, resource accounting, cancellation, deterministic time and checkpoint recovery tests before persistent removals or ownership. Add world management, backups and version-aware catalogs. Preserve existing islands.
 3. **Environment.** Layer biomes, moisture and disturbance summaries over immutable planning data. Develop procedural trees, canopy LOD, ground vegetation and agricultural potential. Measure alpha coverage, seasons, day/night, weather, water response and environmental audio with bounded light and voice counts.
 4. **Land use and transport.** Plan settlements, farms, harbors and protected corridors together. Validate grade, footprint, clearance and crossings. Develop road and trail geometry, bridges, docks, parking and navigation portals. Establish field and crop persistence. Reserve parcels and entrance interfaces before final buildings.

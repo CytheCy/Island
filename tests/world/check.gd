@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 
 func _test() -> void:
+	_pacing()
 	_spatial()
 	_schedule()
 	_continuity()
@@ -34,6 +35,22 @@ func _test() -> void:
 		"requests":nav.requests,"total_us":Time.get_ticks_usec()-built,"path_nodes":nav.steps}))
 	print("WORLD PASS")
 	quit()
+
+
+func _pacing() -> void:
+	var pacing := preload("pacing.gd")
+	var intervals: Array[float] = [100.,25.,50.,33.,10.,120.]
+	var result := pacing.summarize(intervals)
+	assert(result.over25==4 and result.over33==3 and result.over50==2 and result.over100==1)
+	assert(result.consecutive25==2 and result.p50==33. and result.p999==120.)
+	assert(intervals[0]==100. and result.windows==0)
+	intervals.clear()
+	for i in 100:
+		intervals.append(20.)
+	for i in 100:
+		intervals.append(10.)
+	result = pacing.summarize(intervals)
+	assert(result.windows==3 and result.below59==2 and result.longest_below59==2)
 
 
 func _spatial() -> void:

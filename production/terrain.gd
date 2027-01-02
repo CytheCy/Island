@@ -52,9 +52,11 @@ func setup(world: World, path: String) -> void:
 		if world.plan.version>=3:
 			var values := PackedByteArray()
 			values.resize(512*512*2)
+			var wetland: PackedByteArray = world.plan.wetland
+			var sediment: PackedByteArray = world.plan.sediment
 			for i: int in world.plan.cells:
-				values[i*2] = world.plan.wetland[i]
-				values[i*2+1] = world.plan.sediment[i]
+				values[i*2] = wetland[i]
+				values[i*2+1] = sediment[i]
 			var damp := Image.create_from_data(512,512,false,Image.FORMAT_RG8,values)
 			surface.set_shader_parameter("hydrology",true)
 			surface.set_shader_parameter("damp",ImageTexture.create_from_image(damp))
@@ -125,10 +127,15 @@ var message := ""
 var locations := LOCATIONS.duplicate()
 var location := 0
 var quiet := 0
+var last_quiet_tick := -1
+var first_landing_miss := -1
 var target: Vector3
 var last_move := -1000
 var saving := false
 var started := 0
+var landing_trace := {}
+var last_progress := 0
+var low_water := 0
 var landing_required := false
 var recovery_needed := false
 var pending_pose: Array
@@ -144,6 +151,7 @@ func initialize(world: World, walker: CharacterBody3D, store: Checkpoint) -> voi
 	player = walker
 	queries = Queries.new(volume,world.bounds)
 	editor = Editor.new(volume,player,world.bounds)
+	editor.viewer = viewer
 	if world.plan and world.plan.version>=3:
 		freshwater = preload("../island/freshwater.gd").new()
 		add_child(freshwater)
@@ -157,10 +165,17 @@ func initialize(world: World, walker: CharacterBody3D, store: Checkpoint) -> voi
 func relocate(destination: Vector3) -> void:
 	if saving or not World.contains(config.bounds,destination):
 		return
+	if recovery_needed:
+		message = ""
 	recovery_needed = false
 	landing_required = config.plan != null and (destination == spawn or destination in config.plan.sites or not pending_pose.is_empty())
 	quiet = 0
+	last_quiet_tick = -1
+	first_landing_miss = -1
 	started = Time.get_ticks_msec()
+	last_progress = started
+	low_water = -1
+	landing_trace = {"mesh_ms":-1,"drained_ms":-1,"peak_jobs":0}
 	get_parent().loading = true
 	player.set_physics_process(false)
 	player.set_process_unhandled_input(false)
@@ -176,6 +191,24 @@ func _move_viewer() -> void:
 	viewer.position = target
 
 
+# A zero-width ray can lose an exact triangle-edge intersection to
+# rounding. Retry only on a miss, with the same start and shorter ends
+# on the original column. Never import a neighbour's height or normal.
+func vertical_hit(ray: PhysicsRayQueryParameters3D) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	if hit:
+		return hit
+	var end := ray.to
+	for ratio: float in [.75,.875,.625,.9375]:
+		ray.to = ray.from.lerp(end,ratio)
+		hit = space.intersect_ray(ray)
+		if hit:
+			break
+	ray.to = end
+	return hit
+
+
 func ready_to_walk() -> bool:
 	if recovery_needed:
 		return false
@@ -184,11 +217,30 @@ func ready_to_walk() -> bool:
 			_move_viewer()
 		return false
 	var p := player.position
-	if counts()[2]>0 or not volume.is_area_meshed(AABB(p*2-Vector3.ONE*3,Vector3.ONE*7),0):
+	var now := Time.get_ticks_msec()
+	var jobs: int = counts()[2]
+	var loaded := volume.is_area_meshed(AABB(p*2-Vector3.ONE*3,Vector3.ONE*7),0)
+	landing_trace.peak_jobs = maxi(landing_trace.peak_jobs,jobs)
+	if loaded and landing_trace.mesh_ms<0:
+		landing_trace.mesh_ms = now-started
+		last_progress = now
+	if jobs>0 and (low_water<0 or jobs<low_water):
+		low_water = jobs
+		last_progress = now
+	if jobs>0 or not loaded:
 		quiet = 0
-	else:
+		first_landing_miss = -1
+	elif not config.plan or last_quiet_tick!=Engine.get_physics_frames():
+		# Uncapped drawing must not advance a procedural landing or the
+		# rock contact queue six times on one physics snapshot.
+		last_quiet_tick = Engine.get_physics_frames()
 		quiet += 1
-	if Time.get_ticks_msec()-started>15000:
+		if landing_trace.drained_ms<0:
+			landing_trace.drained_ms = now-started
+			last_progress = now
+	# Only extend a procedural landing while actual work is draining.
+	# Keep both a no-progress watchdog and a hard wall deadline.
+	if now-last_progress>15000 or now-started>(30000 if config.plan else 15000):
 		pending_pose = []
 		if config.plan:
 			_offer_shore("Ground did not finish loading.")
@@ -196,10 +248,25 @@ func ready_to_walk() -> bool:
 		message = "Relocation timed out. Recovering near the meadow."
 		relocate(Vector3(0,queries.elevation(Vector2(0,10))+1,10))
 		return false
-	if quiet<6 or (rocks and not rocks.ready_at(p)):
+	if quiet<6:
 		return false
 	var ray := PhysicsRayQueryParameters3D.create(p+Vector3.UP,p+Vector3.DOWN*28,5 if rocks else 1,[player.get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var hit := vertical_hit(ray)
+	# Hold rock selection too. Otherwise a transient miss is cached as a
+	# rejected rock for the whole cell. Both watchdogs remain in force.
+	if config.plan and hit.is_empty():
+		var tick := Engine.get_physics_frames()
+		if first_landing_miss<0:
+			first_landing_miss = tick
+		landing_trace.miss_ticks = tick-first_landing_miss
+		if landing_trace.miss_ticks<30:
+			quiet = 5
+			return false
+	if rocks and not rocks.ready_at(p):
+		return false
+	# The landing has already passed the full quiet barrier.
+	editor.last_view = viewer.position
+	editor.settling = 0
 	var capsule := PhysicsShapeQueryParameters3D.new()
 	capsule.shape = player.get_node("Body").shape
 	capsule.collision_mask = 5 if rocks else 1
@@ -208,7 +275,7 @@ func ready_to_walk() -> bool:
 	var blocked := not get_world_3d().direct_space_state.intersect_shape(capsule,1).is_empty()
 	if config.plan:
 		# Preserve a valid saved pose, including a shallow wade or an excavated room.
-		if pending_pose and hit and not blocked and not queries.point(p+Vector3.UP).get("solid",true):
+		if pending_pose and hit and can_move(p) and not blocked and not queries.point(p+Vector3.UP).get("solid",true):
 			if p.y>0 and not (freshwater and freshwater.immersion(p,p+Vector3.UP*1.65).camera):
 				return _restore_pose()
 		if pending_pose:
@@ -247,7 +314,7 @@ func _land_near(p: Vector3, capsule: PhysicsShapeQueryParameters3D, ray: Physics
 			var q := p+Vector3.RIGHT.rotated(Vector3.UP,TAU*j/steps)*radius
 			ray.from = q+Vector3.UP*12
 			ray.to = q-Vector3.UP*28
-			var floor_hit := space.intersect_ray(ray)
+			var floor_hit := vertical_hit(ray)
 			if not floor_hit or floor_hit.normal.y<.78 or floor_hit.position.y<.6:
 				continue
 			var feet: Vector3 = floor_hit.position+Vector3.UP*.08
@@ -321,6 +388,8 @@ func save() -> bool:
 
 
 func _physics_process(_delta: float) -> void:
+	if editor:
+		editor.observe_viewer()
 	if probe:
 		var hit := get_world_3d().direct_space_state.intersect_ray(probe)
 		var elapsed := Time.get_ticks_msec()-stroke_time

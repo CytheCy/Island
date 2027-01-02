@@ -130,7 +130,12 @@ func _ready() -> void:
 
 
 func settle() -> void:
+	var start := Time.get_ticks_msec()
 	while game.loading:
+		if game.lab.recovery_needed or Time.get_ticks_msec()-start>32000:
+			push_error("Landing stopped at %s: %s %s %s"%[game.lab.target,game.lab.message,game.lab.landing_trace,VoxelEngine.get_stats()])
+			get_tree().quit(1)
+			return
 		await get_tree().physics_frame
 	for i in 14:
 		await get_tree().physics_frame
@@ -603,6 +608,7 @@ func traverse(duration: float, plan: Plan, fixed_replay := false) -> void:
 		for ms in subset:
 			elapsed += ms
 		report_phase(label,subset,roundi(elapsed*1000))
+	print("PACING ",JSON.stringify(preload("world/pacing.gd").summarize(frames)))
 	frames.sort()
 	var n := frames.size()
 	print("PEAK QUEUE ",jobs," RSS/HWM ",peak_rss," pool MiB ",peak_pool)
@@ -804,6 +810,17 @@ func frame(label: String, pos: Vector3, aim: Vector3) -> void:
 	await capture(label)
 
 
+func _stored_channels(p: Vector3) -> PackedByteArray:
+	var origin := World.block(World.cell(p))*16
+	var data: VoxelBuffer = terrain.queries._read(origin,false)
+	var bytes := PackedByteArray()
+	for channel: int in [VoxelBuffer.CHANNEL_SDF,VoxelBuffer.CHANNEL_INDICES,VoxelBuffer.CHANNEL_WEIGHTS]:
+		data.decompress_channel(channel)
+		bytes.append_array(data.get_channel_as_byte_array(channel))
+	assert(bytes.size()>=3*4096)
+	return bytes
+
+
 func restart(read: bool) -> void:
 	for version in [1,2,3,4,5]:
 		var path := "user://fixture%d.dat"%version
@@ -817,13 +834,17 @@ func restart(read: bool) -> void:
 			await settle()
 			terrain = game.lab
 			assert(terrain.config.plan.version==version and terrain.config.metadata()==data)
+			# Exact stored transform, then the live controller after gravity.
+			assert(terrain.checkpoint.pose==[fixture[2],fixture[3],fixture[6]])
 			assert(walker.position.distance_to(fixture[2])<.1 and walker.rotation.is_equal_approx(fixture[3]))
+			assert(walker.eyes.rotation.is_equal_approx(fixture[6]))
 			if version>=3:
 				assert(terrain.freshwater.hidden.size()>0)
 				assert(not terrain.freshwater.sample(fixture[5]).body_id)
 			for pair: Array in fixture[4]:
 				assert(not terrain.queries.point(pair[0]).solid)
 				assert(terrain.queries.point(pair[1]).material==9)
+				assert(_stored_channels(pair[0])==pair[2] and _stored_channels(pair[1])==pair[3])
 		else:
 			var plan: Plan = Plan.new() if version==1 else preload("../island/geology.gd").new()
 			if version>=3:
@@ -867,9 +888,15 @@ func restart(read: bool) -> void:
 			for pair: Array in probes:
 				assert(not terrain.brush.is_area_editable(AABB(pair[0]*2,Vector3.ONE)))
 				assert(not terrain.queries.point(pair[0]).solid and terrain.queries.point(pair[1]).material==9)
+			walker.rotation.y = 1.13
+			walker.eyes.rotation.x = -.33
+			var captured := [walker.position,walker.rotation,walker.eyes.rotation]
 			assert(await terrain.save())
+			for pair: Array in probes:
+				pair.append(_stored_channels(pair[0]))
+				pair.append(_stored_channels(pair[1]))
 			var file := FileAccess.open(path,FileAccess.WRITE)
-			file.store_var([world.uid,world.metadata(),walker.position,walker.rotation,probes,water_cut])
+			file.store_var([world.uid,world.metadata(),captured[0],captured[1],probes,water_cut,captured[2]])
 			file.close()
 		game.home()
 		await get_tree().process_frame

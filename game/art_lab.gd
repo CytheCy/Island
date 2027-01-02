@@ -535,7 +535,7 @@ func _tune(value: Variant, key: String) -> void:
 
 func _toggle_details(on: bool) -> void:
 	detail_toggle.set_pressed_no_signal(on)
-	terrain.details.configure(art.graphics_quality,on,overrides)
+	terrain.details.configure(terrain.details.quality,on,overrides)
 	if bench:
 		bench.populate(int(terrain.details.settings.Geometry),gallery.selected-1)
 		bench.objects.visible = on

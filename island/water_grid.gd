@@ -204,14 +204,18 @@ func terrain(plan: RefCounted) -> PackedFloat32Array:
 	base = PackedFloat32Array()
 	var grid := PackedFloat32Array()
 	grid.resize(ROW*ROW)
+	# This 1024-square lattice wraps at the end of the flat array (even
+	# on the last column). Preserve the intermediate float32 rounding.
+	const WRAP := 1024*1024-1
+	assert(coarse.size()==WRAP+1)
 	for i in coarse.size():
-		var j := (i>>10)*4096+(i%1024)*2
-		var b := (i+1)%coarse.size()
-		var c := (i+1024)%coarse.size()
+		var j := (i>>10)*4096+(i&1023)*2
+		var b := (i+1)&WRAP
+		var c := (i+1024)&WRAP
 		grid[j] = coarse[i]
 		grid[j+1] = (coarse[i]+coarse[b])*.5
 		grid[j+ROW] = (coarse[i]+coarse[c])*.5
-		grid[j+ROW+1] = (grid[j+1]+(coarse[c]+coarse[(c+1)%coarse.size()])*.5)*.5
+		grid[j+ROW+1] = (grid[j+1]+(coarse[c]+coarse[(c+1)&WRAP])*.5)*.5
 	for k in bed:
 		grid[k] = bed[k]
 	return grid

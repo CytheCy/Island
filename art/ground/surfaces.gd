@@ -54,6 +54,10 @@ static func mask(name: String) -> Texture2D:
 func setup(terrain: Node, source: ShaderMaterial, table: Image) -> void:
 	var start := Time.get_ticks_usec()
 	material.shader = preload("surface.gdshader")
+	# This material is exclusive to Salish. Keep live tuning in swatches
+	# across per-block copies, but bind the fixed pigments just once.
+	const Styles = preload("../styles.gd")
+	material.set_shader_parameter("pigments",Styles.swatches(Styles.LAND[Styles.SALISH]))
 	for key: String in ["geology","hydrology","damp","swatches"]:
 		material.set_shader_parameter(key,source.get_shader_parameter(key))
 	for key: String in ["marks","shingle","wash","duff"]:

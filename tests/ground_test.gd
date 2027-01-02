@@ -47,7 +47,7 @@ func _ready() -> void:
 		assert(art.surfaces.support.get_pixel(key%2048,key>>11).r==1.)
 		for j in 40:
 			await get_tree().physics_frame
-		while terrain.counts()[2]:
+		while terrain.counts()[2] or terrain.editor.settling:
 			await get_tree().physics_frame
 		assert(terrain.editor.apply("dig",site,2.))
 		assert(not terrain.freshwater.sample(point).body_id and plan.query(point).body_id)

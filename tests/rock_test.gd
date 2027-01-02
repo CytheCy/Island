@@ -16,15 +16,28 @@ func _ready() -> void:
 	assert(game.production(world,read))
 	terrain = game.lab
 	boulders = terrain.rocks
+	if OS.get_environment("ROCK_WATCHDOG")=="1":
+		# Reproduce render ticks before the first native viewer update.
+		# No physics frame or local surface can have been published yet.
+		for i in 12:
+			boulders._process(0.)
+		print("PREPUBLICATION consumed ",boulders.cells.size()," queue ",boulders.todo.size()," jobs ",terrain.counts()[2])
+		if not boulders.cells.is_empty():
+			push_error("Rock claims consumed before terrain publication")
+			get_tree().quit(1)
+			return
 	await settle()
 	await _drain()
 	assert(walker.is_on_floor() and walker.get_collision_mask_value(3))
-	print("ENTRY US ",Time.get_ticks_usec()-start," ",memory(),boulders.metrics())
+	print("ENTRY US ",Time.get_ticks_usec()-start," ",walker.position," ",terrain.landing_trace," ",memory(),boulders.metrics())
 	if read:
 		for id in record[1]:
 			if _snapshot().get(id)!=record[1][id]:
 				print("DIFFERENT ",id," ",record[1][id]," ",_snapshot().get(id))
-		assert(_snapshot()==record[1] and not terrain.queries.point(record[2]).solid)
+		if _snapshot()!=record[1] or terrain.queries.point(record[2]).solid:
+			push_error("Edited snapshot mismatch after restore")
+			get_tree().quit(1)
+			return
 		print("RESTORED ",record[1].size())
 		if OS.get_environment("ROCK_STRESS")=="1":
 			await _tunnel()
@@ -33,14 +46,30 @@ func _ready() -> void:
 	else:
 		var anchor: Vector3 = plan.info.cliff
 		terrain.relocate(anchor)
+		print("RELOCATE ",anchor)
+		if OS.get_environment("ROCK_WATCHDOG")=="1":
+			# Inject the exact failure state the old settle() loop ignored.
+			# No gameplay timeout or movement checks are bypassed.
+			terrain.started -= 31000
+			var deadline := Time.get_ticks_msec()+3000
+			while not terrain.recovery_needed and Time.get_ticks_msec()<deadline:
+				await get_tree().process_frame
+			if not terrain.recovery_needed:
+				push_error("Injected deadline was ignored")
+				get_tree().quit(1)
+				return
+			assert(game.loading and get_tree().paused and not walker.is_physics_processing())
+			print("WATCHDOG ",terrain.message," ",terrain.landing_trace)
+			game._retry_shore(-1)
 		await settle()
+		print("LANDED ms ",Time.get_ticks_msec()-terrain.started," ",terrain.landing_trace)
 		await _drain()
 		_lods(walker.position)
 		var initial := _snapshot()
 		print("NEAR ",walker.position," ",initial.size(),boulders.metrics())
 		var target := _target()
 		assert(target)
-		if graphics and OS.get_environment("ROCK_STRESS")=="1":
+		if graphics and (OS.get_environment("ROCK_STRESS")=="1" or OS.get_environment("ROCK_WATCHDOG")=="1"):
 			await _inspect(target)
 		boulders.tune(true,"Supports")
 		boulders.tune(true,"Collision")
@@ -63,18 +92,33 @@ func _ready() -> void:
 		terrain.relocate(hit.position+Vector3.UP*.35)
 		await settle()
 		assert(walker.is_on_floor() and walker.position.distance_to(hit.position)<.35)
-		for level in [0,1,2]:
-			boulders.quality = level
-			boulders.last = Vector3.INF
+		var owners := boulders.body.get_shape_owners()
+		for level: int in [0,1,2,1]:
+			game.options.set_value("game","Quality",level)
+			game.options.set_value("game","Salish material",3-level)
+			game.options.set_value("game","Island decoration",(level+1)%3+1)
+			game.apply()
+			assert(game.developer.presentation.quality()==2-level)
+			assert(terrain.details.quality==(level+1)%3)
+			assert(boulders.quality==level and boulders.body.get_shape_owners()==owners)
 			for i in 12:
 				await get_tree().physics_frame
 			assert(walker.is_on_floor() and walker.position.distance_to(hit.position)<.38)
+		game.options.set_value("game","Salish material",0)
+		game.options.set_value("game","Island decoration",0)
+		game.apply()
+		assert(game.developer.presentation.quality()==1 and terrain.details.quality==1)
 		terrain.relocate(plan.sites[0])
 		await settle()
 		terrain.relocate(start_pose)
 		await settle()
 		await _drain()
-		assert(_snapshot()==initial)
+		var returned := _snapshot()
+		if returned!=initial:
+			push_error("Rock revisit at %s vs %s after %s. Expected %s, got %s"%[
+				walker.position,start_pose,terrain.landing_trace,initial,returned])
+			get_tree().quit(1)
+			return
 		var cut := pos-Vector3.UP*.35
 		assert(terrain.editor.apply("dig",cut,2.))
 		print("DIG US ",terrain.editor.cpu_us)
@@ -106,11 +150,14 @@ func _ready() -> void:
 
 
 func _drain() -> void:
-	for i in 1500:
+	var deadline := Time.get_ticks_msec()+25000
+	var tick := Engine.get_physics_frames()
+	while Time.get_ticks_msec()<deadline:
 		await get_tree().physics_frame
-		if i>10 and not boulders.todo and not boulders.quiet and not terrain.counts()[2]:
+		if Engine.get_physics_frames()-tick>=12 and not boulders.todo and not boulders.quiet and not terrain.counts()[2]:
 			return
-	assert(false,"Rock queue stalled")
+	push_error("Rock queue stalled %s %s"%[boulders.telemetry(),VoxelEngine.get_stats()])
+	get_tree().quit(1)
 
 
 func _top(p: Vector3) -> Dictionary:
@@ -159,6 +206,32 @@ func _inspect(item: Dictionary) -> void:
 	cam.position = p+downhill*item.length*1.4+Vector3.UP*item.length*.82
 	cam.look_at(p+Vector3.UP*.15)
 	var owners := boulders.body.get_shape_owners()
+	for point: Vector3 in item.contacts:
+		var hit := boulders._hit(point)
+		assert(hit and hit.position.distance_to(point)<.01)
+	# A buried center by itself could still leave the render mesh airborne.
+	# Require actual vertices on both sides of the local surface.
+	var below := 0
+	var above := 0
+	var vertices: PackedVector3Array = item.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for vertex in vertices:
+		var at: Vector3 = item.pose*vertex
+		var ground := boulders._hit(at)
+		if ground:
+			below += int(ground.position.y>at.y+.01)
+			above += int(ground.position.y<at.y-.01)
+	print("SUPPORT vertices below ",below," above ",above," contacts ",item.contacts)
+	assert(below and above)
+	for side: int in [-1,0,1]:
+		var eye: Vector3 = p+downhill.rotated(Vector3.UP,side*1.15)*item.length*1.36+Vector3.UP*item.length*.43
+		var ground := boulders._hit(eye)
+		if ground:
+			eye.y = maxf(eye.y,ground.position.y+1.)
+		cam.position = eye
+		cam.look_at(p+Vector3.UP*.15)
+		await snap("../rocks/foot-%d"%side)
+	cam.position = p+downhill*item.length*1.4+Vector3.UP*item.length*.82
+	cam.look_at(p+Vector3.UP*.15)
 	var restore: Dictionary = panel.rock_controls.duplicate()
 	for mode: String in ["Geological shading","Default","Minerals","Moss and lichen","Collision","LOD"]:
 		if mode!="Default":

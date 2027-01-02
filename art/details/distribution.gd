@@ -5,6 +5,9 @@ const EDGE := 8
 const SIDE := 24
 var cell: Vector2i
 var candidates: Array[Dictionary] = []
+var requested := 0
+var submitted := 0
+var finished := 0
 var elapsed := 0
 var task := -1
 var stale := false
@@ -58,7 +61,8 @@ func generate(domain: int, density: float, plan: RefCounted = null) -> void:
 			"curve":noise.get_noise_2dv(p*.072),"patch":patch})
 	# A full cell keeps the same best-ranked candidates across quality tiers.
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.rank<b.rank)
-	elapsed = Time.get_ticks_usec()-start
+	finished = Time.get_ticks_usec()
+	elapsed = finished-start
 
 
 static func margin(site: Dictionary) -> bool:

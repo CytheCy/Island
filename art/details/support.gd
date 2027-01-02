@@ -4,6 +4,9 @@ const Distribution = preload("distribution.gd")
 const World = preload("../../production/world.gd")
 var terrain: Node
 var ray: PhysicsRayQueryParameters3D
+var reads := 0
+var read_us := 0
+var peak_read_us := 0
 
 
 func _init(land: Node) -> void:
@@ -21,17 +24,33 @@ func _material(point: Vector3, cache: Dictionary) -> int:
 	# Cache native blocks only for the duration of this integration job.
 	var v := Vector3i((point*2.).round())
 	var queries: RefCounted = terrain.queries
-	for offset in [1,0,-1,-2]:
-		var sample := v+Vector3i.UP*int(offset)
-		var origin := World.block(sample)*16
+	# A cache miss can invoke the native graph twice, even on resident
+	# terrain. Read a small aligned tile instead of two entire data blocks.
+	# Tiles cannot straddle a block. Keep the full residency check.
+	const SIDE := 4
+	for offset: int in [1,0,-1,-2]:
+		var sample := v+Vector3i.UP*offset
+		var origin := World.block(sample,SIDE)*SIDE
 		if not cache.has(origin):
-			if not queries.tool.is_area_editable(AABB(Vector3(origin),Vector3.ONE*16)):
+			var block := World.block(sample)*16
+			if not queries.tool.is_area_editable(AABB(Vector3(block),Vector3.ONE*16)):
 				return 0
-			cache[origin] = [queries._read(origin,false),queries._read(origin,true)]
+			var start := Time.get_ticks_usec()
+			var live := VoxelBuffer.new()
+			live.create(SIDE,SIDE,SIDE)
+			queries.tool.copy(origin,live,queries.MASK,false)
+			var original := VoxelBuffer.new()
+			original.create(SIDE,SIDE,SIDE)
+			terrain.volume.generator.generate_block(original,origin,0)
+			cache[origin] = [live,original]
+			var elapsed := Time.get_ticks_usec()-start
+			reads += 1
+			read_us += elapsed
+			peak_read_us = maxi(peak_read_us,elapsed)
 		var pair: Array = cache[origin]
 		var local := sample-origin
-		if offset==1 and queries._sample(pair[1],local)[0]<-.12:
-			return 0 # Below the original exposed surface.
+		if offset==1 and pair[1].get_voxel_f(local.x,local.y,local.z,VoxelBuffer.CHANNEL_SDF)<-.12:
+			return 0
 		var current: Array = queries._sample(pair[0],local)
 		if current[0]<0:
 			return current[1] if offset<=0 else 0

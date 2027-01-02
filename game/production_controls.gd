@@ -46,6 +46,7 @@ func present(index: int) -> void:
 	var start := Time.get_ticks_usec()
 	presentation = Presentation.new(terrain)
 	presentation.graphics_quality = game.options.get_value("game","Quality",1)
+	presentation.material_level = game.visual_level("Salish material")
 	presentation.select(index)
 	enclosure = preload("../art/enclosure.gd").new()
 	terrain.editor.changed.connect(enclosure.invalidate)

@@ -11,6 +11,9 @@ var bounds: AABB
 var past: Array[Array] = []
 var future: Array[Array] = []
 var locked := false
+var viewer: VoxelViewer
+var last_view := Vector3.INF
+var settling := 6
 var cpu_us := 0
 
 
@@ -22,6 +25,17 @@ func _init(node: VoxelLodTerrain, walker: CharacterBody3D, area: AABB) -> void:
 	bounds = area
 
 
+# A developer camera can transfer directly, bypassing the walking
+# relocation screen. During a cold clipbox replacement even a newly
+# meshed block may still have older requests in flight.
+func observe_viewer() -> void:
+	if viewer.position.distance_squared_to(last_view)>24.*24.:
+		settling = 6
+	last_view = viewer.position
+	if settling>0:
+		settling = 6 if VoxelEngine.get_stats().tasks.values().max() else settling-1
+
+
 func _snapshot(box: AABB) -> Array:
 	var data := VoxelBuffer.new()
 	data.create(int(box.size.x),int(box.size.y),int(box.size.z))
@@ -30,12 +44,28 @@ func _snapshot(box: AABB) -> Array:
 
 
 func _allowed(box: AABB, adds: bool) -> bool:
+	if settling or viewer.position.distance_squared_to(last_view)>24.*24.:
+		return false
 	if locked or not bounds.encloses(AABB(box.position*.5,box.size*.5)):
 		return false
 	var body := AABB(player.position-Vector3(.4,0,.4),Vector3(.8,1.9,.8))
 	if adds and body.intersects(AABB(box.position*.5,box.size*.5)):
 		return false
-	return brush.is_area_editable(box.grow(4)) and volume.is_area_meshed(box,0)
+	if not brush.is_area_editable(box.grow(4)) or not volume.is_area_meshed(box,0):
+		return false
+	# A cold LOD0 mesh may arrive before its coarser data. The pinned
+	# extension skips missing destinations when cascading modified blocks.
+	# Require all touched parents before taking history or writing anything.
+	for lod in range(1,volume.lod_count):
+		var edge := 16<<lod
+		var first := Vector3i((box.position/edge).floor())
+		var end := Vector3i((box.end/edge).ceil())
+		for z in range(first.z,end.z):
+			for y in range(first.y,end.y):
+				for x in range(first.x,end.x):
+					if volume.debug_get_data_block_info(Vector3(x,y,z),lod).loading_state!=2:
+						return false
+	return true
 
 
 func _notify(box: AABB, start: int) -> void:
